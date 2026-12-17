@@ -1,6 +1,36 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+    Activity,
+    BarChart3,
+    Calendar,
+    Crown,
+    Layers,
+    Pencil,
+    Plus,
+    Search,
+    Settings2,
+    Trash2,
+    Trophy,
+    User,
+    UserPlus,
+    Users,
+    X,
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-
+import { useToast } from '../context/ToastContext'
+import {
+    InteractiveMetaDonut,
+    MetaActivityHeatmap,
+    type DonutDatum,
+} from '../components/meta/MetaCharts'
+import {
+    EASE_OUT,
+    InteractiveSurface,
+    SPRING_TACTILE,
+    StaggerContainer,
+    StaggerItem,
+} from '../components/motion/MotionPrimitives'
 
 interface TournamentResult {
     playerName: string
@@ -13,113 +43,155 @@ interface Tournament {
     name: string
     category?: 'Advance' | 'Edison' | 'Genesis'
     date: string
+    isoDate?: string
     results: TournamentResult[]
 }
 
 type ViewType = 'Format' | 'Tournament' | 'Month'
+type CategoryType = 'Advance' | 'Edison' | 'Genesis'
 
-const ArchetypeAvatar = ({ names, metadata, size = 'size-8', className = '' }: { names: string[], metadata: Record<string, any>, size?: string, className?: string }) => {
+// Cohesive obsidian-compatible chart palette anchored in SolemnStats gold
+const CHART_PALETTE = [
+    '#d4af37', // Primary Gold
+    '#e59a3c', // Warm Amber
+    '#34d399', // Emerald
+    '#38bdf8', // Sky
+    '#a78bfa', // Soft Violet
+    '#525266', // Slate (Other)
+]
+
+const ArchetypeAvatar = ({
+    names,
+    metadata,
+    size = 'size-8',
+    className = '',
+}: {
+    names: string[]
+    metadata: Record<string, any>
+    size?: string
+    className?: string
+}) => {
     const getUrl = (name: string) => {
-        const id = metadata[name.trim().toLowerCase()]?.id;
-        if (id) return `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg`;
-        return undefined;
-    };
-
-    const getBgColor = (name: string) => {
-        const colors = ['bg-blue-600', 'bg-indigo-600', 'bg-purple-600', 'bg-rose-600', 'bg-emerald-600', 'bg-amber-600'];
-        const charCode = name.charCodeAt(0) || 0;
-        return colors[charCode % colors.length];
-    };
+        const id = metadata[name.trim().toLowerCase()]?.id
+        if (id) return `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg`
+        return undefined
+    }
 
     const Placeholder = ({ name }: { name: string }) => (
-        <div className={`w-full h-full ${getBgColor(name)} flex items-center justify-center`}>
-            <span className="text-[8px] font-black text-white uppercase opacity-40">{name.charAt(0)}</span>
+        <div className="w-full h-full bg-white/[0.06] flex items-center justify-center">
+            <span className="text-[10px] font-mono font-bold text-slate-400 uppercase">
+                {name.trim().charAt(0) || '?'}
+            </span>
         </div>
-    );
+    )
 
     if (!names || names.length === 0) {
         return (
-            <div className={`${size} rounded-full bg-slate-800/50 flex items-center justify-center border border-white/5 shadow-inner ${className}`}>
-                <span className="material-symbols-outlined text-[10px] text-blue-primary/40">query_stats</span>
+            <div
+                className={`${size} rounded-lg bg-white/[0.04] flex items-center justify-center border border-white/[0.08] shrink-0 ${className}`}
+            >
+                <BarChart3 className="w-3.5 h-3.5 text-slate-500" />
             </div>
-        );
+        )
     }
 
     if (names.length === 1) {
-        const url = getUrl(names[0]);
+        const url = getUrl(names[0])
         return (
-            <div className={`${size} rounded-full border border-white/10 overflow-hidden shadow-lg bg-slate-900 ${className}`}>
+            <div
+                className={`${size} rounded-lg border border-white/[0.12] overflow-hidden bg-surface-dark shrink-0 ${className}`}
+            >
                 {url ? (
                     <img
                         src={url}
                         className="w-full h-full object-cover"
-                        alt=""
-                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                        alt={names[0]}
+                        onError={(e) => {
+                            ;(e.target as HTMLImageElement).style.display = 'none'
+                        }}
                     />
-                ) : <Placeholder name={names[0]} />}
+                ) : (
+                    <Placeholder name={names[0]} />
+                )}
             </div>
-        );
+        )
     }
 
-    // Split layout for 2 cards
-    const url1 = getUrl(names[0]);
-    const url2 = getUrl(names[1]);
+    const url1 = getUrl(names[0])
+    const url2 = getUrl(names[1])
 
     return (
-        <div className={`${size} rounded-full border border-white/10 overflow-hidden shadow-lg flex bg-slate-900 ${className}`}>
-            <div className="w-1/2 h-full border-r border-white/10 relative overflow-hidden">
+        <div
+            className={`${size} rounded-lg border border-white/[0.12] overflow-hidden flex bg-surface-dark shrink-0 ${className}`}
+        >
+            <div className="w-1/2 h-full border-r border-white/15 relative overflow-hidden">
                 {url1 ? (
                     <img
                         src={url1}
                         className="absolute h-full w-[200%] max-w-none object-cover left-[-50%]"
-                        alt=""
-                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; shadowPlaceholder(e, names[0]); }}
+                        alt={names[0]}
+                        onError={(e) => {
+                            ;(e.target as HTMLImageElement).style.display = 'none'
+                        }}
                     />
-                ) : <Placeholder name={names[0]} />}
+                ) : (
+                    <Placeholder name={names[0]} />
+                )}
             </div>
             <div className="w-1/2 h-full relative overflow-hidden">
                 {url2 ? (
                     <img
                         src={url2}
                         className="absolute h-full w-[200%] max-w-none object-cover left-[-50%]"
-                        alt=""
-                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; shadowPlaceholder(e, names[1]); }}
+                        alt={names[1]}
+                        onError={(e) => {
+                            ;(e.target as HTMLImageElement).style.display = 'none'
+                        }}
                     />
-                ) : <Placeholder name={names[1]} />}
+                ) : (
+                    <Placeholder name={names[1]} />
+                )}
             </div>
         </div>
-    );
-};
-
-// Helper to show placeholder on img error in split view
-const shadowPlaceholder = (e: React.SyntheticEvent<HTMLImageElement, Event>, name: string) => {
-    const parent = (e.target as HTMLImageElement).parentElement;
-    if (parent) {
-        const bgColors = ['bg-blue-600', 'bg-indigo-600', 'bg-purple-600', 'bg-rose-600', 'bg-emerald-600', 'bg-amber-600'];
-        const charCode = name.charCodeAt(0) || 0;
-        const bgColor = bgColors[charCode % bgColors.length].replace('bg-', '');
-
-        parent.style.backgroundColor = `var(--${bgColor}, #1e293b)`;
-        const span = document.createElement('span');
-        span.className = 'text-[8px] font-black text-white uppercase opacity-40 absolute inset-0 flex items-center justify-center';
-        span.innerText = name.charAt(0);
-        parent.appendChild(span);
-    }
-};
+    )
+}
 
 export default function MetaReport() {
-    const { user } = useAuth()
-    const isAuthorized = user?.user_metadata?.username === 'SerSupremo' || user?.user_metadata?.role === 'admin' || user?.app_metadata?.role === 'admin';
+    const { session, isAdmin } = useAuth()
+    const { showToast } = useToast()
+
+    const isAuthorized = isAdmin
 
     const [viewType, setViewType] = useState<ViewType>('Format')
+    const [selectedCategory, setSelectedCategory] = useState<CategoryType>('Advance')
+    const [selectedTournamentId, setSelectedTournamentId] = useState<string>('')
+    const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth())
+    const [registrySearch, setRegistrySearch] = useState<string>('')
+    const [hoveredArchetype, setHoveredArchetype] = useState<string | null>(null)
+
     const [showModal, setShowModal] = useState(false)
     const [isEditing, setIsEditing] = useState(false)
     const [loading, setLoading] = useState(true)
 
     const [tournaments, setTournaments] = useState<Tournament[]>([])
     const [archetypeConfigs, setArchetypeConfigs] = useState<Record<string, string[]>>({})
-    const [savedPlayers, setSavedPlayers] = useState<string[]>(['YusukeH', 'Dkayed', 'JoshM', 'Jesse Kotton', 'Joshua Schmidt'])
-    const [savedDecks, setSavedDecks] = useState<string[]>(['Snake-Eye', 'Voiceless Voice', 'Labrynth', 'Tenpai Dragon', 'Branded Despia', 'Kashtira', 'Runick', 'Fire King'])
+    const [savedPlayers, setSavedPlayers] = useState<string[]>([
+        'YusukeH',
+        'Dkayed',
+        'JoshM',
+        'Jesse Kotton',
+        'Joshua Schmidt',
+    ])
+    const [savedDecks, setSavedDecks] = useState<string[]>([
+        'Snake-Eye',
+        'Voiceless Voice',
+        'Labrynth',
+        'Tenpai Dragon',
+        'Branded Despia',
+        'Kashtira',
+        'Runick',
+        'Fire King',
+    ])
 
     // Config Modal State
     const [showConfigModal, setShowConfigModal] = useState(false)
@@ -133,7 +205,31 @@ export default function MetaReport() {
     const [activeConfigPlayer, setActiveConfigPlayer] = useState<string>('')
     const [playerCardNames, setPlayerCardNames] = useState<string>('')
 
-    // Fetch data on mount
+    const months = [
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December',
+    ]
+
+    const initialNewTournament: Tournament = {
+        id: '',
+        name: '',
+        category: 'Advance',
+        date: new Date().toISOString().split('T')[0],
+        results: [{ playerName: '', top: 'Winner', archetype: '' }],
+    }
+
+    const [newTournament, setNewTournament] = useState<Tournament>(initialNewTournament)
+
     useEffect(() => {
         fetchTournaments()
         fetchArchetypeConfigs()
@@ -146,16 +242,16 @@ export default function MetaReport() {
             const data = await res.json()
             if (Array.isArray(data)) {
                 setTournaments(data)
-                const playersSet = new Set(savedPlayers);
-                const decksSet = new Set(savedDecks);
+                const playersSet = new Set(savedPlayers)
+                const decksSet = new Set(savedDecks)
                 data.forEach((t: Tournament) => {
-                    t.results.forEach(r => {
-                        if (r.playerName) playersSet.add(r.playerName);
-                        if (r.archetype) decksSet.add(r.archetype);
-                    });
-                });
-                setSavedPlayers(Array.from(playersSet));
-                setSavedDecks(Array.from(decksSet));
+                    t.results.forEach((r) => {
+                        if (r.playerName) playersSet.add(r.playerName.trim())
+                        if (r.archetype) decksSet.add(r.archetype.trim())
+                    })
+                })
+                setSavedPlayers(Array.from(playersSet))
+                setSavedDecks(Array.from(decksSet))
             }
         } catch (err) {
             console.error('Failed to fetch tournaments:', err)
@@ -164,6 +260,19 @@ export default function MetaReport() {
         }
     }
 
+    const fetchMetadata = async (names: string[]) => {
+        try {
+            const res = await fetch('/api/cards', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ names }),
+            })
+            const data = await res.json()
+            setCardMetadata((prev) => ({ ...prev, ...data }))
+        } catch (err) {
+            console.error('Failed to fetch metadata:', err)
+        }
+    }
 
     const fetchArchetypeConfigs = async () => {
         try {
@@ -173,15 +282,15 @@ export default function MetaReport() {
                 const configMap: Record<string, string[]> = {}
                 const allCardNames = new Set<string>()
                 data.forEach((c: any) => {
-                    configMap[c.name] = (c.card_names || []).map((n: string) => n.trim());
-                    configMap[c.name].forEach((name: string) => {
-                        if (name) allCardNames.add(name);
-                    });
+                    const cleanedCards = (c.card_names || []).map((n: string) => n.trim())
+                    configMap[c.name] = cleanedCards
+                    configMap[c.name.trim()] = cleanedCards
+                    cleanedCards.forEach((name: string) => {
+                        if (name) allCardNames.add(name)
+                    })
                 })
                 setArchetypeConfigs(configMap)
-                if (allCardNames.size > 0) {
-                    fetchMetadata(Array.from(allCardNames))
-                }
+                if (allCardNames.size > 0) fetchMetadata(Array.from(allCardNames))
             }
         } catch (err) {
             console.error('Failed to fetch configs:', err)
@@ -196,1010 +305,1533 @@ export default function MetaReport() {
                 const configMap: Record<string, string[]> = {}
                 const allCardNames = new Set<string>()
                 data.forEach((p: any) => {
-                    configMap[p.name] = (p.card_names || []).map((n: string) => n.trim());
-                    configMap[p.name].forEach((name: string) => {
-                        if (name) allCardNames.add(name);
-                    });
+                    const cleanedCards = (p.card_names || []).map((n: string) => n.trim())
+                    configMap[p.name] = cleanedCards
+                    configMap[p.name.trim()] = cleanedCards
+                    cleanedCards.forEach((name: string) => {
+                        if (name) allCardNames.add(name)
+                    })
                 })
                 setPlayerConfigs(configMap)
-                if (allCardNames.size > 0) {
-                    fetchMetadata(Array.from(allCardNames))
-                }
+                if (allCardNames.size > 0) fetchMetadata(Array.from(allCardNames))
             }
         } catch (err) {
             console.error('Failed to fetch player configs:', err)
         }
     }
 
-    const fetchMetadata = async (names: string[]) => {
-        try {
-            const res = await fetch('/api/cards', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ names })
-            })
-            const data = await res.json()
-            setCardMetadata(prev => ({ ...prev, ...data }))
-        } catch (err) {
-            console.error('Failed to fetch metadata:', err)
-        }
-    }
-
-    // Sub-filter States
-    const [selectedTournamentId, setSelectedTournamentId] = useState<string>('')
-    const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth())
-    const [selectedCategory, setSelectedCategory] = useState<'Advance' | 'Edison' | 'Genesis'>('Advance')
+    const categoryTournaments = useMemo(
+        () => tournaments.filter((t) => (t.category || 'Advance') === selectedCategory),
+        [tournaments, selectedCategory]
+    )
 
     useEffect(() => {
-        const categoryFiltered = tournaments.filter(t => (t.category || 'Advance') === selectedCategory);
-        if (categoryFiltered.length > 0 && (!selectedTournamentId || !categoryFiltered.find(t => t.id === selectedTournamentId))) {
-            setSelectedTournamentId(categoryFiltered[0].id)
+        if (
+            categoryTournaments.length > 0 &&
+            (!selectedTournamentId || !categoryTournaments.find((t) => t.id === selectedTournamentId))
+        ) {
+            setSelectedTournamentId(categoryTournaments[0].id)
         }
-    }, [tournaments, selectedTournamentId, selectedCategory])
+    }, [categoryTournaments, selectedTournamentId])
 
-    const initialNewTournament: Tournament = {
-        id: '',
-        name: '',
-        category: 'Advance',
-        date: new Date().toISOString().split('T')[0],
-        results: [{ playerName: '', top: 'Winner', archetype: '' }]
-    };
-
-    const [newTournament, setNewTournament] = useState<Tournament>(initialNewTournament)
-
-    // List of months for the Month view selection
-    const months = [
-        'January', 'February', 'March', 'April', 'May', 'June',
-        'July', 'August', 'September', 'October', 'November', 'December'
-    ]
-
-    // Card Search Logic for Deck Configuration Modal
+    // Card Search Autocomplete for Archetype Config Modal
     useEffect(() => {
-        // Find the last card name being typed (split by comma)
-        const parts = configCardNames.split(',');
-        const lastPart = parts[parts.length - 1]?.trim() || '';
-
-        // Only search if the user has typed at least 3 characters
+        const parts = configCardNames.split(',')
+        const lastPart = parts[parts.length - 1]?.trim() || ''
         if (lastPart.length < 3) {
-            setCardSuggestions([]);
-            setShowSuggestions(false);
-            return;
+            setCardSuggestions([])
+            setShowSuggestions(false)
+            return
         }
-
         const timer = setTimeout(async () => {
             try {
-                const res = await fetch(`/api/cards?q=${encodeURIComponent(lastPart)}`);
-                const data = await res.json();
+                const res = await fetch(`/api/cards?q=${encodeURIComponent(lastPart)}`)
+                const data = await res.json()
                 if (Array.isArray(data)) {
-                    // Limit to top 5 results for the dropdown
-                    setCardSuggestions(data.slice(0, 5));
-                    setShowSuggestions(true);
+                    setCardSuggestions(data.slice(0, 5))
+                    setShowSuggestions(true)
                 }
             } catch (err) {
-                console.error('Card search failed:', err);
-                setShowSuggestions(false);
+                console.error('Card search failed:', err)
+                setShowSuggestions(false)
             }
-        }, 300);
-
-        return () => clearTimeout(timer);
-    }, [configCardNames]);
+        }, 300)
+        return () => clearTimeout(timer)
+    }, [configCardNames])
 
     const selectSuggestion = (card: any) => {
-        const parts = configCardNames.split(',').map(s => s.trim());
-        parts.pop(); // Remove the incomplete name
-        parts.push(card.name); // Add the selected full name
-
-        // Update input and show comma if we only have one card so far
-        const newValue = parts.join(', ');
-        setConfigCardNames(newValue + (parts.length < 2 ? ', ' : ''));
-
-        // Store metadata immediately to avoid extra fetch
-        setCardMetadata(prev => ({
+        const parts = configCardNames.split(',').map((s) => s.trim())
+        parts.pop()
+        parts.push(card.name)
+        const newValue = parts.join(', ')
+        setConfigCardNames(newValue + (parts.length < 2 ? ', ' : ''))
+        setCardMetadata((prev) => ({
             ...prev,
-            [card.name.toLowerCase()]: card
-        }));
+            [card.name.toLowerCase()]: card,
+        }))
+        setShowSuggestions(false)
+        setCardSuggestions([])
+    }
 
-        setShowSuggestions(false);
-        setCardSuggestions([]);
-    };
     const filteredTournaments = useMemo(() => {
-        const categoryFiltered = tournaments.filter(t => (t.category || 'Advance') === selectedCategory);
         if (viewType === 'Tournament' && selectedTournamentId) {
-            return categoryFiltered.filter(t => t.id === selectedTournamentId);
-        } else if (viewType === 'Month') {
-            return categoryFiltered.filter(t => {
-                const d = new Date(t.date);
-                return d.getMonth() === selectedMonth;
-            });
+            return categoryTournaments.filter((t) => t.id === selectedTournamentId)
         }
-        return categoryFiltered;
-    }, [tournaments, viewType, selectedTournamentId, selectedMonth, selectedCategory]);
-
-    // Dynamic Chart Logic
-    const chartData = useMemo(() => {
-        const archetypeCounts: Record<string, number> = {};
-        let totalResults = 0;
-
-        filteredTournaments.forEach(t => {
-            t.results.forEach(r => {
-                if (r.archetype) {
-                    archetypeCounts[r.archetype] = (archetypeCounts[r.archetype] || 0) + 1;
-                    totalResults++;
+        if (viewType === 'Month') {
+            return categoryTournaments.filter((t) => {
+                if (t.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(t.isoDate)) {
+                    return parseInt(t.isoDate.split('-')[1], 10) - 1 === selectedMonth
                 }
-            });
-        });
+                const d = new Date(t.date)
+                return d.getMonth() === selectedMonth
+            })
+        }
+        return categoryTournaments
+    }, [categoryTournaments, viewType, selectedTournamentId, selectedMonth])
 
-        if (totalResults === 0) return [];
+    // Computed Analytics & KPIs
+    const analytics = useMemo(() => {
+        const archetypeCounts: Record<string, number> = {}
+        const playerStats: Record<string, { tops: number; wins: number }> = {}
+        let totalEntries = 0
 
-        const colors = ['bg-[#1a5bdf]', 'bg-[#d2ab3b]', 'bg-[#95a4ba]', 'bg-[#0bb269]', 'bg-[#f4f6f8]', 'bg-[#485b6e]', 'bg-indigo-400'];
+        filteredTournaments.forEach((t) => {
+            t.results.forEach((r) => {
+                const arch = r.archetype?.trim()
+                const player = r.playerName?.trim()
+                if (arch) {
+                    archetypeCounts[arch] = (archetypeCounts[arch] || 0) + 1
+                    totalEntries++
+                }
+                if (player) {
+                    if (!playerStats[player]) playerStats[player] = { tops: 0, wins: 0 }
+                    playerStats[player].tops += 1
+                    if (r.top === 'Winner') playerStats[player].wins += 1
+                }
+            })
+        })
 
         const sortedDecks = Object.entries(archetypeCounts)
             .map(([name, count]) => ({
                 name,
                 count,
-                percentage: (count / totalResults) * 100
+                percentage: totalEntries > 0 ? (count / totalEntries) * 100 : 0,
             }))
-            .sort((a, b) => b.count - a.count);
+            .sort((a, b) => b.count - a.count)
 
-        if (sortedDecks.length <= 5) {
-            return sortedDecks.map((deck, idx) => ({
-                ...deck,
-                color: colors[idx % colors.length]
-            }));
+        const getDeckImages = (archName: string): string[] => {
+            const cardNames = archetypeConfigs[archName] || archetypeConfigs[archName.trim()] || []
+            return cardNames
+                .slice(0, 2)
+                .map((cName) => {
+                    const id = cardMetadata[cName.trim().toLowerCase()]?.id
+                    return id ? `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg` : ''
+                })
+                .filter(Boolean)
         }
 
-        const top5 = sortedDecks.slice(0, 5).map((deck, idx) => ({
-            ...deck,
-            color: colors[idx % colors.length]
-        }));
+        let chartData: DonutDatum[] = []
+        if (sortedDecks.length <= 5) {
+            chartData = sortedDecks.map((d, idx) => ({
+                ...d,
+                hex: CHART_PALETTE[idx % (CHART_PALETTE.length - 1)],
+                images: getDeckImages(d.name),
+            }))
+        } else {
+            const top5 = sortedDecks.slice(0, 5).map((d, idx) => ({
+                ...d,
+                hex: CHART_PALETTE[idx],
+                images: getDeckImages(d.name),
+            }))
+            const otherCount = sortedDecks.slice(5).reduce((acc, c) => acc + c.count, 0)
+            chartData = [
+                ...top5,
+                {
+                    name: 'Other',
+                    count: otherCount,
+                    percentage: totalEntries > 0 ? (otherCount / totalEntries) * 100 : 0,
+                    hex: CHART_PALETTE[5],
+                    images: getDeckImages('Other'),
+                },
+            ]
+        }
 
-        const others = sortedDecks.slice(5);
-        const otherCount = others.reduce((acc, curr) => acc + curr.count, 0);
-        const otherPercentage = (otherCount / totalResults) * 100;
+        const topRankers = Object.entries(playerStats)
+            .map(([name, stat]) => ({ name, tops: stat.tops, wins: stat.wins }))
+            .sort((a, b) => b.tops - a.tops || b.wins - a.wins)
+            .slice(0, 5)
 
-        return [
-            ...top5,
-            {
-                name: 'Other',
-                count: otherCount,
-                percentage: otherPercentage,
-                color: 'bg-[#485b6e]'
-            }
-        ];
-    }, [filteredTournaments]);
+        const top3Share = sortedDecks
+            .slice(0, 3)
+            .reduce((acc, item) => acc + item.percentage, 0)
 
-    // Dynamic Top Rankers logic
-    const topRankers = useMemo(() => {
-        const playerTops: Record<string, number> = {};
-        filteredTournaments.forEach(t => {
-            t.results.forEach(r => {
-                if (r.playerName) {
-                    playerTops[r.playerName] = (playerTops[r.playerName] || 0) + 1;
+        return {
+            totalEntries,
+            uniqueArchetypes: sortedDecks.length,
+            uniquePlayers: Object.keys(playerStats).length,
+            leadingDeck: sortedDecks[0] || null,
+            top3Share,
+            chartData,
+            topRankers,
+        }
+    }, [filteredTournaments, archetypeConfigs, cardMetadata])
+
+    // Flattened & searchable registry rows
+    const registryRows = useMemo(() => {
+        const q = registrySearch.trim().toLowerCase()
+        const rows: Array<{ tournament: Tournament; result: TournamentResult; key: string }> = []
+        filteredTournaments.forEach((tournament) => {
+            tournament.results.forEach((result, rIdx) => {
+                if (
+                    !q ||
+                    tournament.name.toLowerCase().includes(q) ||
+                    result.playerName.toLowerCase().includes(q) ||
+                    result.archetype.toLowerCase().includes(q) ||
+                    result.top.toLowerCase().includes(q)
+                ) {
+                    rows.push({ tournament, result, key: `${tournament.id}-${rIdx}` })
                 }
-            });
-        });
+            })
+        })
+        return rows
+    }, [filteredTournaments, registrySearch])
 
-        return Object.entries(playerTops)
-            .map(([name, tops]) => ({ name, tops }))
-            .sort((a, b) => b.tops - a.tops)
-            .slice(0, 3);
-    }, [filteredTournaments]);
+    const getArchetypeCards = (name: string) =>
+        archetypeConfigs[name] || archetypeConfigs[name.trim()] || []
 
+    const getPlayerCards = (name: string) =>
+        playerConfigs[name] || playerConfigs[name.trim()] || []
 
+    // Admin Form & Modal Actions
     const addPlayerRow = () => {
-        const currentCount = newTournament.results.length;
-        let nextTop = 'Top 8';
-        if (currentCount === 0) nextTop = 'Winner';
-        else if (currentCount === 1) nextTop = 'Finalist';
-        else if (currentCount < 4) nextTop = 'Top 4';
-        else nextTop = 'Top 8';
-
+        const currentCount = newTournament.results.length
+        let nextTop = 'Top 8'
+        if (currentCount === 0) nextTop = 'Winner'
+        else if (currentCount === 1) nextTop = 'Finalist'
+        else if (currentCount < 4) nextTop = 'Top 4'
         setNewTournament({
             ...newTournament,
-            results: [...newTournament.results, { playerName: '', top: nextTop, archetype: '' }]
+            results: [...newTournament.results, { playerName: '', top: nextTop, archetype: '' }],
         })
     }
 
-    const handlePlayerChange = (index: number, field: keyof TournamentResult, value: string) => {
+    const handlePlayerChange = (
+        index: number,
+        field: keyof TournamentResult,
+        value: string
+    ) => {
         const updatedResults = [...newTournament.results]
         updatedResults[index] = { ...updatedResults[index], [field]: value }
         setNewTournament({ ...newTournament, results: updatedResults })
     }
 
     const handleEditClick = (tournament: Tournament) => {
+        if (!isAuthorized) return
+        let inputDate = tournament.isoDate
+        if (!inputDate) {
+            const d = new Date(tournament.date)
+            const yyyy = d.getFullYear()
+            const mm = String(d.getMonth() + 1).padStart(2, '0')
+            const dd = String(d.getDate()).padStart(2, '0')
+            inputDate = `${yyyy}-${mm}-${dd}`
+        }
         setNewTournament({
             ...tournament,
-            date: new Date(tournament.date).toISOString().split('T')[0]
-        });
-        setIsEditing(true);
-        setShowModal(true);
+            date: inputDate,
+        })
+        setIsEditing(true)
+        setShowModal(true)
     }
 
     const openConfigModal = (archetype: string) => {
-        setActiveConfigArchetype(archetype);
-        setConfigCardNames(archetypeConfigs[archetype]?.join(', ') || '');
-        setShowConfigModal(true);
+        if (!isAuthorized) return
+        setActiveConfigArchetype(archetype)
+        setConfigCardNames(getArchetypeCards(archetype).join(', '))
+        setShowConfigModal(true)
     }
 
     const saveArchetypeConfig = async () => {
+        if (!isAuthorized || !session?.access_token) {
+            showToast('Admin role required', 'error')
+            return
+        }
         if (!activeConfigArchetype) return
-        const cardNames = configCardNames.split(',').map(s => s.trim()).filter(s => s !== '')
+        const cardNames = configCardNames
+            .split(',')
+            .map((s) => s.trim())
+            .filter((s) => s !== '')
         try {
             const res = await fetch('/api/archetypes', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: activeConfigArchetype, card_names: cardNames })
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify({ name: activeConfigArchetype, card_names: cardNames }),
             })
             if (res.ok) {
                 setShowConfigModal(false)
                 fetchArchetypeConfigs()
+                showToast(`Updated visuals for ${activeConfigArchetype}`, 'success')
             } else {
-                const err = await res.json().catch(() => ({}));
-                alert(`Error: ${err.error || 'Failed to save configuration'}`);
+                const err = await res.json().catch(() => ({}))
+                showToast(err.error || 'Failed to save configuration', 'error')
             }
         } catch (err) {
             console.error('Save failed:', err)
-            alert('Network error while saving configuration');
+            showToast('Network error while saving configuration', 'error')
         }
     }
 
     const openPlayerConfigModal = (playerName: string) => {
+        if (!isAuthorized) return
         setActiveConfigPlayer(playerName)
-        setPlayerCardNames((playerConfigs[playerName] || []).join(', '))
+        setPlayerCardNames(getPlayerCards(playerName).join(', '))
         setShowPlayerConfigModal(true)
     }
 
     const savePlayerConfig = async () => {
+        if (!isAuthorized || !session?.access_token) {
+            showToast('Admin role required', 'error')
+            return
+        }
         if (!activeConfigPlayer) return
-        const cardNames = playerCardNames.split(',').map(s => s.trim()).filter(s => s !== '')
+        const cardNames = playerCardNames
+            .split(',')
+            .map((s) => s.trim())
+            .filter((s) => s !== '')
         try {
             const res = await fetch('/api/players', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: activeConfigPlayer, card_names: cardNames })
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify({ name: activeConfigPlayer, card_names: cardNames }),
             })
             if (res.ok) {
                 setShowPlayerConfigModal(false)
                 fetchPlayerConfigs()
+                showToast(`Updated avatar for ${activeConfigPlayer}`, 'success')
             } else {
-                const err = await res.json().catch(() => ({}));
-                alert(`Error: ${err.error || 'Failed to save player configuration'}`);
+                const err = await res.json().catch(() => ({}))
+                showToast(err.error || 'Failed to save player configuration', 'error')
             }
         } catch (err) {
             console.error('Save player config failed:', err)
-            alert('Network error while saving player configuration');
+            showToast('Network error while saving player configuration', 'error')
         }
     }
 
     const deleteTournament = async (id: string) => {
-        if (!confirm('Are you sure you want to delete this tournament?')) return;
+        if (!isAuthorized || !session?.access_token) {
+            showToast('Admin role required', 'error')
+            return
+        }
+        if (!confirm('Are you sure you want to delete this tournament?')) return
         try {
-            const res = await fetch(`/api/tournaments?id=${id}`, { method: 'DELETE' })
-            if (res.ok) fetchTournaments()
+            const res = await fetch(`/api/tournaments?id=${encodeURIComponent(id)}`, {
+                method: 'DELETE',
+                headers: {
+                    Authorization: `Bearer ${session.access_token}`,
+                },
+            })
+            if (res.ok) {
+                fetchTournaments()
+                showToast('Tournament deleted', 'info')
+            } else {
+                const err = await res.json().catch(() => ({}))
+                showToast(err.error || 'Failed to delete tournament', 'error')
+            }
         } catch (err) {
             console.error('Delete failed:', err)
+            showToast('Failed to delete tournament', 'error')
         }
     }
 
     const submitTournament = async (e: React.FormEvent) => {
         e.preventDefault()
-        const endpoint = '/api/tournaments';
+        if (!isAuthorized || !session?.access_token) {
+            showToast('Admin role required', 'error')
+            return
+        }
         try {
-            const res = await fetch(endpoint, {
+            const res = await fetch('/api/tournaments', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(newTournament)
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify(newTournament),
             })
             if (res.ok) {
                 setShowModal(false)
                 setIsEditing(false)
                 setNewTournament(initialNewTournament)
                 fetchTournaments()
+                showToast(
+                    isEditing ? 'Tournament updated' : 'Tournament submitted to registry',
+                    'success'
+                )
+            } else {
+                const err = await res.json().catch(() => ({}))
+                showToast(err.error || 'Failed to save tournament', 'error')
             }
         } catch (err) {
             console.error('Submission failed:', err)
+            showToast('Network error submitting tournament', 'error')
         }
     }
 
+    const standingBadgeClass = (top: string) => {
+        if (top === 'Winner') {
+            return 'bg-primary/15 text-primary border-primary/35'
+        }
+        if (top === 'Finalist') {
+            return 'bg-amber-400/10 text-amber-300 border-amber-400/25'
+        }
+        if (top === 'Top 4') {
+            return 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+        }
+        return 'bg-white/[0.05] text-slate-300 border-white/[0.1]'
+    }
+
     return (
-        <main className="flex-1 p-6 lg:p-12 max-w-[1600px] mx-auto w-full relative">
-            {/* Page Header */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+            {/* ============================================================
+                HEADER + UNIFIED SEGMENTED CONTROLS
+               ============================================================ */}
+            <header className="flex flex-col xl:flex-row xl:items-end justify-between gap-5 pb-5 border-b border-white/[0.06]">
                 <div>
-                    <h1 className="text-4xl font-black text-white uppercase italic tracking-tighter mb-2">
-                        Meta <span className="text-blue-primary">Intelligence</span>
+                    <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-primary/90 mb-2">
+                        <span className="h-px w-5 bg-primary/70" />
+                        <span>Format Intelligence</span>
+                    </div>
+                    <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-white leading-tight">
+                        Meta Report
                     </h1>
-                    <p className="text-slate-400 font-medium max-w-lg">
-                        Advanced analytics for the current TCG format. Filter by event or time period.
+                    <p className="text-sm text-slate-400 mt-1.5 max-w-xl">
+                        Live archetype breakdown, top-cut concentration, and tournament records
+                        across competitive formats.
                     </p>
                 </div>
 
-                {isAuthorized && (
-                    <button
-                        onClick={() => { setIsEditing(false); setNewTournament(initialNewTournament); setShowModal(true); }}
-                        className="bg-blue-primary hover:bg-blue-primary/90 text-white px-5 py-3 rounded-lg text-sm font-black uppercase italic tracking-widest flex items-center gap-2 transition-all shadow-lg shadow-blue-primary/20 transform hover:-translate-y-1"
-                    >
-                        <span className="material-symbols-outlined text-sm">add_circle</span>
-                        Submit Tournament
-                    </button>
-                )}
-            </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {/* Format Category Pills */}
+                    <div className="flex items-center p-1 rounded-xl bg-surface-dark border border-white/[0.08]">
+                        {(['Advance', 'Edison', 'Genesis'] as CategoryType[]).map((cat) => (
+                            <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setSelectedCategory(cat)}
+                                className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                                    selectedCategory === cat
+                                        ? 'text-background-dark font-semibold'
+                                        : 'text-slate-400 hover:text-slate-200'
+                                }`}
+                            >
+                                {selectedCategory === cat && (
+                                    <motion.span
+                                        layoutId="meta-category-pill"
+                                        transition={SPRING_TACTILE}
+                                        className="absolute inset-0 rounded-lg bg-primary"
+                                    />
+                                )}
+                                <span className="relative z-10">{cat}</span>
+                            </button>
+                        ))}
+                    </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 space-y-8">
+                    {/* Scope View Pills */}
+                    <div className="flex items-center p-1 rounded-xl bg-surface-dark border border-white/[0.08]">
+                        {(['Format', 'Tournament', 'Month'] as ViewType[]).map((type) => (
+                            <button
+                                key={type}
+                                type="button"
+                                onClick={() => setViewType(type)}
+                                className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                                    viewType === type
+                                        ? 'text-white'
+                                        : 'text-slate-400 hover:text-slate-200'
+                                }`}
+                            >
+                                {viewType === type && (
+                                    <motion.span
+                                        layoutId="meta-view-pill"
+                                        transition={SPRING_TACTILE}
+                                        className="absolute inset-0 rounded-lg bg-white/[0.1] border border-white/[0.08]"
+                                    />
+                                )}
+                                <span className="relative z-10">{type}</span>
+                            </button>
+                        ))}
+                    </div>
 
-                    {/* Meta Representation Chart */}
-                    <div className="glass p-8 rounded-xl shadow-2xl relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-primary/5 rounded-full -mr-16 -mt-16 blur-3xl"></div>
+                    {isAuthorized && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setIsEditing(false)
+                                setNewTournament(initialNewTournament)
+                                setShowModal(true)
+                            }}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary-bright text-background-dark font-semibold text-xs transition-colors shadow-[0_8px_24px_-8px_rgba(212,175,55,0.45)] cursor-pointer"
+                        >
+                            <Plus className="w-4 h-4" />
+                            <span>Submit Tournament</span>
+                        </button>
+                    )}
+                </div>
+            </header>
 
-                        <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
-                            <div>
-                                <h2 className="text-xl font-bold text-white tracking-tight">Meta Distribution</h2>
-                                <div className="flex items-center gap-2 mt-1">
-                                    {viewType === 'Tournament' && tournaments.length > 0 && (
-                                        <select
-                                            value={selectedTournamentId}
-                                            onChange={(e) => setSelectedTournamentId(e.target.value)}
-                                            className="bg-slate-800/80 border border-white/10 rounded-md px-2 py-1 text-[10px] font-black text-blue-primary uppercase outline-none"
-                                        >
-                                            {tournaments.filter(t => (t.category || 'Advance') === selectedCategory).map(t => (
-                                                <option key={t.id} value={t.id} className="bg-slate-900">
-                                                    {t.name} • {new Date(t.date).toLocaleDateString()}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    )}
-                                    {viewType === 'Month' && (
-                                        <select
-                                            value={selectedMonth}
-                                            onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
-                                            className="bg-slate-800/80 border border-white/10 rounded-md px-2 py-1 text-[10px] font-black text-blue-primary uppercase outline-none"
-                                        >
-                                            {months.map((m, idx) => <option key={m} value={idx} className="bg-slate-900">{m}</option>)}
-                                        </select>
-                                    )}
-                                    {viewType === 'Format' && (
-                                        <span className="text-blue-primary text-[10px] font-black uppercase tracking-widest">Global Format</span>
-                                    )}
-                                </div>
-                            </div>
+            {/* Sub-filter bar when Tournament or Month scope is active */}
+            {(viewType === 'Tournament' || viewType === 'Month') && (
+                <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl bg-surface-dark/80 border border-white/[0.07]">
+                    <Calendar className="w-4 h-4 text-primary shrink-0" />
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                        {viewType === 'Tournament' ? 'Selected Event:' : 'Selected Month:'}
+                    </span>
 
-                            <div className="flex flex-wrap gap-2">
-                                <div className="flex bg-slate-800/50 p-1 rounded-lg border border-white/5 mr-4">
-                                    {(['Advance', 'Edison', 'Genesis'] as const).map(cat => (
-                                        <button
-                                            key={cat}
-                                            onClick={() => setSelectedCategory(cat)}
-                                            className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter rounded-md transition-all ${selectedCategory === cat ? 'bg-emerald-500 text-white shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
-                                        >
-                                            {cat}
-                                        </button>
-                                    ))}
-                                </div>
-                                <div className="flex bg-slate-800/50 p-1 rounded-lg border border-white/5">
-                                    {(['Format', 'Tournament', 'Month'] as ViewType[]).map(type => (
-                                        <button
-                                            key={type}
-                                            onClick={() => setViewType(type)}
-                                            className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter rounded-md transition-all ${viewType === type ? 'bg-blue-primary text-white shadow-lg' : 'text-slate-500 hover:text-slate-300'}`}
-                                        >
-                                            {type}
-                                        </button>
-                                    ))}
-                                </div>
+                    {viewType === 'Tournament' && (
+                        <select
+                            value={selectedTournamentId}
+                            onChange={(e) => setSelectedTournamentId(e.target.value)}
+                            className="bg-black/40 border border-white/[0.1] rounded-lg px-3 py-1.5 text-xs font-medium text-white outline-none focus:border-primary/60"
+                        >
+                            {categoryTournaments.length > 0 ? (
+                                categoryTournaments.map((t) => (
+                                    <option key={t.id} value={t.id} className="bg-[#12121a]">
+                                        {t.name} · {new Date(t.date).toLocaleDateString()}
+                                    </option>
+                                ))
+                            ) : (
+                                <option className="bg-[#12121a]">No events in {selectedCategory}</option>
+                            )}
+                        </select>
+                    )}
+
+                    {viewType === 'Month' && (
+                        <select
+                            value={selectedMonth}
+                            onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))}
+                            className="bg-black/40 border border-white/[0.1] rounded-lg px-3 py-1.5 text-xs font-medium text-white outline-none focus:border-primary/60"
+                        >
+                            {months.map((m, idx) => (
+                                <option key={m} value={idx} className="bg-[#12121a]">
+                                    {m}
+                                </option>
+                            ))}
+                        </select>
+                    )}
+                </div>
+            )}
+
+            {/* ============================================================
+                ROW 1: 4 DARK BENTO KPI CARDS (Reel 2 Inspired)
+               ============================================================ */}
+            <StaggerContainer className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <StaggerItem>
+                    <InteractiveSurface className="surface-panel rounded-2xl p-5 h-full">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                                Top-Cut Entries
+                            </span>
+                            <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
+                                <BarChart3 className="w-4 h-4 text-primary" />
                             </div>
                         </div>
+                        <div className="font-mono text-3xl font-bold text-white tabular-nums">
+                            {analytics.totalEntries}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1.5 font-mono tabular-nums">
+                            Across {filteredTournaments.length}{' '}
+                            {filteredTournaments.length === 1 ? 'tournament' : 'tournaments'}
+                        </p>
+                    </InteractiveSurface>
+                </StaggerItem>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-                            <div className="relative aspect-square flex items-center justify-center max-w-[500px] mx-auto w-full">
-                                <div className="absolute inset-0 rounded-full border-[30px] border-blue-primary/5"></div>
-                                <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                                    <defs>
-                                        {chartData.map((item, idx) => {
-                                            // Calculate the center position of the slice
-                                            let offset = 0;
-                                            for (let i = 0; i < idx; i++) offset += chartData[i].percentage;
-                                            const midPercentage = offset + item.percentage / 2;
-                                            const midAngle = (midPercentage / 100) * 2 * Math.PI;
+                <StaggerItem>
+                    <InteractiveSurface className="surface-panel-gold rounded-2xl p-5 h-full">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-primary/90">
+                                Leading Engine
+                            </span>
+                            <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center">
+                                <Crown className="w-4 h-4 text-primary" />
+                            </div>
+                        </div>
+                        {analytics.leadingDeck ? (
+                            <div className="flex items-center gap-3">
+                                <ArchetypeAvatar
+                                    names={getArchetypeCards(analytics.leadingDeck.name)}
+                                    metadata={cardMetadata}
+                                    size="size-10"
+                                />
+                                <div className="min-w-0">
+                                    <div className="text-base font-bold text-white truncate">
+                                        {analytics.leadingDeck.name}
+                                    </div>
+                                    <div className="font-mono text-xs text-primary font-semibold tabular-nums mt-0.5">
+                                        {analytics.leadingDeck.percentage.toFixed(1)}% share ·{' '}
+                                        {analytics.leadingDeck.count} tops
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="text-sm text-slate-500 font-mono">No data yet</div>
+                        )}
+                    </InteractiveSurface>
+                </StaggerItem>
 
-                                            // The pattern Transform rotates by 90 around 50,50, so the internal coordinates correspond exactly to screen coordinates!
-                                            // Radius 25 pushes the center slightly outward closer to the ring
-                                            const rPos = 25;
-                                            const cx = 50 + Math.sin(midAngle) * rPos;
-                                            const cy = 50 - Math.cos(midAngle) * rPos;
+                <StaggerItem>
+                    <InteractiveSurface className="surface-panel rounded-2xl p-5 h-full">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                                Meta Diversity
+                            </span>
+                            <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center">
+                                <Layers className="w-4 h-4 text-slate-300" />
+                            </div>
+                        </div>
+                        <div className="flex items-baseline gap-2">
+                            <span className="font-mono text-3xl font-bold text-white tabular-nums">
+                                {analytics.uniqueArchetypes}
+                            </span>
+                            <span className="text-xs text-slate-400">engines</span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1.5 font-mono tabular-nums">
+                            Top 3 hold {analytics.top3Share.toFixed(1)}% of cuts
+                        </p>
+                    </InteractiveSurface>
+                </StaggerItem>
 
-                                            // Make the image smaller so it doesn't leak out of the slice bounds
-                                            const imgSize = 40;
-                                            const halfSize = imgSize / 2;
-                                            const imgX = cx - halfSize;
-                                            const imgY = cy - halfSize;
+                <StaggerItem>
+                    <InteractiveSurface className="surface-panel rounded-2xl p-5 h-full">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                                Active Competitors
+                            </span>
+                            <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center">
+                                <Users className="w-4 h-4 text-slate-300" />
+                            </div>
+                        </div>
+                        <div className="font-mono text-3xl font-bold text-white tabular-nums">
+                            {analytics.uniquePlayers}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1.5 truncate">
+                            {analytics.topRankers[0]
+                                ? `Leader: ${analytics.topRankers[0].name} (${analytics.topRankers[0].tops} tops)`
+                                : 'No players recorded'}
+                        </p>
+                    </InteractiveSurface>
+                </StaggerItem>
+            </StaggerContainer>
 
-                                            const card1Id = cardMetadata[archetypeConfigs[item.name]?.[0]?.trim()?.toLowerCase()]?.id;
-                                            const card2Id = cardMetadata[archetypeConfigs[item.name]?.[1]?.trim()?.toLowerCase()]?.id;
-                                            const imgSrc1 = card1Id ? `https://images.ygoprodeck.com/images/cards_cropped/${card1Id}.jpg` : '';
-                                            const imgSrc2 = card2Id ? `https://images.ygoprodeck.com/images/cards_cropped/${card2Id}.jpg` : '';
+            {/* ============================================================
+                ROW 2: MAIN BENTO ANALYTICS GRID (8 cols Chart + 4 cols Side)
+               ============================================================ */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Left 8 cols: Interactive Artwork Donut + Archetype Breakdown */}
+                <section className="lg:col-span-8 surface-panel rounded-2xl p-6 flex flex-col">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-white/[0.06]">
+                        <div>
+                            <h2 className="text-lg font-bold text-white tracking-tight">
+                                Meta Distribution
+                            </h2>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                                {selectedCategory} ·{' '}
+                                {viewType === 'Format'
+                                    ? 'All Events'
+                                    : viewType === 'Month'
+                                    ? months[selectedMonth]
+                                    : categoryTournaments.find((t) => t.id === selectedTournamentId)
+                                          ?.name || 'Single Event'}
+                            </p>
+                        </div>
+                        <span className="font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-slate-400">
+                            Hover slice or row to inspect
+                        </span>
+                    </div>
 
-                                            const patternId = `pie-pattern-${item.name.replace(/[^a-zA-Z0-9]/g, '') || 'other'}`;
-                                            const colorFill = item.color.startsWith('bg-[') ? item.color.replace('bg-[', '').replace(']', '') : '#818cf8';
+                    {analytics.chartData.length > 0 ? (
+                        <div className="flex-1 flex items-center">
+                            <div className="w-full grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-center">
+                                <div className="md:col-span-6 flex items-center justify-center">
+                                    <InteractiveMetaDonut
+                                        data={analytics.chartData}
+                                        totalEntries={analytics.totalEntries}
+                                        hoveredName={hoveredArchetype}
+                                        onHover={setHoveredArchetype}
+                                    />
+                                </div>
 
-                                            return (
-                                                <pattern key={patternId} id={patternId} patternUnits="userSpaceOnUse" x="0" y="0" width="100" height="100" patternTransform="rotate(90 50 50)">
-                                                    {/* Background fill just in case the smaller image doesn't cover everything */}
-                                                    <rect width="100" height="100" fill={colorFill} />
-                                                    {imgSrc1 && imgSrc2 ? (
-                                                        <>
-                                                            <image href={imgSrc1} x={imgX} y={imgY} width={halfSize} height={imgSize} preserveAspectRatio="xMidYMid slice" opacity="0.9" />
-                                                            <image href={imgSrc2} x={cx} y={imgY} width={halfSize} height={imgSize} preserveAspectRatio="xMidYMid slice" opacity="0.9" />
-                                                        </>
-                                                    ) : imgSrc1 ? (
-                                                        <image href={imgSrc1} x={imgX} y={imgY} width={imgSize} height={imgSize} preserveAspectRatio="xMidYMid slice" opacity="0.9" />
-                                                    ) : null}
-                                                </pattern>
-                                            );
-                                        })}
-                                    </defs>
-                                    <circle cx="50" cy="50" r="20" fill="transparent" stroke="currentColor" strokeWidth="40" className="text-background-dark/80" />
-                                    {chartData.map((item, idx) => {
-                                        let offset = 0;
-                                        for (let i = 0; i < idx; i++) offset += chartData[i].percentage;
-                                        const C = 125.66; // 2 * PI * 20
-                                        const dash = Math.max(0, (item.percentage / 100) * C - 0.75);
-                                        const dashOffset = -((offset / 100) * C);
-
-                                        return (
-                                            <circle
-                                                key={item.name}
-                                                cx="50" cy="50" r="20"
-                                                fill="transparent"
-                                                stroke={`url(#pie-pattern-${item.name.replace(/[^a-zA-Z0-9]/g, '') || 'other'})`}
-                                                strokeWidth="40"
-                                                strokeDasharray={`${dash} ${C}`}
-                                                strokeDashoffset={dashOffset}
-                                                style={{
-                                                    cursor: 'pointer',
-                                                    transition: 'all 0.3s ease'
-                                                }}
-                                                className="hover:opacity-90"
-                                            />
-                                        );
-                                    })}
-                                </svg>
-
-                                {chartData.map((item, idx) => {
-                                    let offset = 0;
-                                    for (let i = 0; i < idx; i++) offset += chartData[i].percentage;
-                                    const midPercentage = offset + item.percentage / 2;
-                                    const angle = (midPercentage / 100) * 2 * Math.PI - Math.PI / 2;
-
-                                    // Calculate label position (approx 25-30% from the center)
-                                    // Using 18% for a closer placement to the center
-                                    const rPos = 18;
-                                    const left = 50 + Math.cos(angle) * rPos;
-                                    const top = 50 + Math.sin(angle) * rPos;
+                                <div className="md:col-span-6 space-y-2.5">
+                                {analytics.chartData.map((item) => {
+                                    const isHovered = hoveredArchetype === item.name
+                                    const isDimmed =
+                                        hoveredArchetype !== null && !isHovered
 
                                     return (
                                         <div
-                                            key={`label-${item.name}`}
-                                            className="absolute flex flex-col items-center justify-center transform -translate-x-1/2 -translate-y-1/2 pointer-events-none drop-shadow-2xl"
-                                            style={{ left: `${left}%`, top: `${top}%` }}
+                                            key={item.name}
+                                            onMouseEnter={() => setHoveredArchetype(item.name)}
+                                            onMouseLeave={() => setHoveredArchetype(null)}
+                                            className={`group p-3 rounded-xl border transition-all duration-150 ${
+                                                isHovered
+                                                    ? 'bg-white/[0.06] border-primary/35'
+                                                    : 'bg-black/25 border-white/[0.05] hover:border-white/[0.1]'
+                                            } ${isDimmed ? 'opacity-50' : 'opacity-100'}`}
                                         >
-                                            <span className="text-white font-black italic tracking-tighter" style={{ fontSize: 'clamp(0.875rem, 1.5vw, 1.5rem)', textShadow: '0 2px 10px rgba(0,0,0,0.8)' }}>
-                                                {item.percentage.toFixed(0)}%
-                                            </span>
-                                            <span className="text-white font-black uppercase tracking-widest bg-black/70 px-1.5 py-0.5 rounded backdrop-blur-sm border border-white/20 truncate max-w-[80px] mt-0.5" style={{ fontSize: 'clamp(0.4rem, 0.75vw, 0.5rem)' }}>
-                                                {item.name}
-                                            </span>
+                                            <div className="flex items-center justify-between gap-3 mb-2">
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <ArchetypeAvatar
+                                                        names={getArchetypeCards(item.name)}
+                                                        metadata={cardMetadata}
+                                                        size="size-8"
+                                                    />
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-center gap-2">
+                                                            <span
+                                                                className="w-2 h-2 rounded-full shrink-0"
+                                                                style={{
+                                                                    backgroundColor: item.hex,
+                                                                }}
+                                                            />
+                                                            <span
+                                                                onClick={() =>
+                                                                    isAuthorized &&
+                                                                    item.name !== 'Other' &&
+                                                                    openConfigModal(item.name)
+                                                                }
+                                                                className={`text-sm font-semibold text-white truncate ${
+                                                                    isAuthorized &&
+                                                                    item.name !== 'Other'
+                                                                        ? 'cursor-pointer hover:text-primary transition-colors'
+                                                                        : ''
+                                                                }`}
+                                                            >
+                                                                {item.name}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex items-center gap-2.5 shrink-0">
+                                                    {isAuthorized && item.name !== 'Other' && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                openConfigModal(item.name)
+                                                            }
+                                                            title="Configure archetype cards"
+                                                            className="opacity-0 group-hover:opacity-100 p-1 rounded-md text-slate-500 hover:text-primary hover:bg-white/[0.06] transition-all cursor-pointer"
+                                                        >
+                                                            <Settings2 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
+                                                    <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                                                        {item.count}
+                                                    </span>
+                                                    <span className="font-mono text-xs font-semibold text-white tabular-nums w-12 text-right">
+                                                        {item.percentage.toFixed(1)}%
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="h-1.5 rounded-full bg-white/[0.05] overflow-hidden">
+                                                <motion.div
+                                                    initial={{ width: 0 }}
+                                                    animate={{ width: `${item.percentage}%` }}
+                                                    transition={{ duration: 0.45, ease: EASE_OUT }}
+                                                    className="h-full rounded-full"
+                                                    style={{ backgroundColor: item.hex }}
+                                                />
+                                            </div>
                                         </div>
                                     )
                                 })}
-                            </div>
-
-                            <div className="space-y-6">
-                                {chartData.length > 0 ? chartData.map((item, idx) => (
-                                    <div key={idx} className="space-y-2 group">
-                                        <div className="flex items-center justify-between">
-                                            <div className="flex items-center gap-3 w-4/5">
-                                                <div className="size-10 rounded-full bg-slate-800 border-2 border-slate-700/50 overflow-hidden shrink-0 shadow-lg relative">
-                                                    {archetypeConfigs[item.name]?.length > 0 && cardMetadata[archetypeConfigs[item.name][0]?.trim()?.toLowerCase()]?.id ? (
-                                                        <img
-                                                            src={`https://images.ygoprodeck.com/images/cards_cropped/${cardMetadata[archetypeConfigs[item.name][0].trim().toLowerCase()].id}.jpg`}
-                                                            className="w-full h-full object-cover"
-                                                            alt={item.name}
-                                                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                                                        />
-                                                    ) : (
-                                                        <div className="w-full h-full flex items-center justify-center bg-slate-800">
-                                                            <span className="text-[10px] font-black text-white uppercase opacity-40">{item.name.charAt(0)}</span>
-                                                        </div>
-                                                    )}
-                                                    {archetypeConfigs[item.name]?.length > 1 && cardMetadata[archetypeConfigs[item.name][1]?.trim()?.toLowerCase()]?.id && (
-                                                        <div className="absolute inset-y-0 right-0 w-1/2 overflow-hidden border-l border-white/20">
-                                                            <img
-                                                                src={`https://images.ygoprodeck.com/images/cards_cropped/${cardMetadata[archetypeConfigs[item.name][1].trim().toLowerCase()].id}.jpg`}
-                                                                className="absolute h-full w-[200%] max-w-none object-cover left-[-100%]"
-                                                                alt={item.name}
-                                                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                                                            />
-                                                        </div>
-                                                    )}
-                                                </div>
-                                                <span 
-                                                    className={`text-xs font-black text-white tracking-tight truncate ${isAuthorized ? 'group-hover:text-blue-primary transition-colors cursor-pointer' : ''}`} 
-                                                    onClick={() => isAuthorized && openConfigModal(item.name)}
-                                                >
-                                                    {item.name}
-                                                </span>
-                                                {isAuthorized && (
-                                                    <button
-                                                        onClick={() => openConfigModal(item.name)}
-                                                        className="opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-white/10 rounded ml-2"
-                                                    >
-                                                        <span className="material-symbols-outlined text-[12px] text-slate-500">settings</span>
-                                                    </button>
-                                                )}
-                                            </div>
-                                            <span className="text-xs font-black text-white">{item.percentage.toFixed(1)}%</span>
-                                        </div>
-                                        <div className="w-full bg-slate-800/50 h-1.5 rounded-full overflow-hidden border border-white/5 p-[1px]">
-                                            <div className={`${item.color} h-full rounded-full transition-all duration-1000 ease-out`} style={{ width: `${item.percentage}%` }}></div>
-                                        </div>
-                                    </div>
-                                )) : (
-                                    <div className="text-center py-10">
-                                        <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.2em]">No data records</p>
-                                        <p className="text-[9px] text-slate-600 mt-2 uppercase">Try selecting another filter</p>
-                                    </div>
-                                )}
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    ) : (
+                        <div className="py-16 text-center">
+                            <p className="font-mono text-xs uppercase tracking-widest text-slate-500">
+                                {loading ? 'Loading meta records...' : 'No entries match this filter'}
+                            </p>
+                        </div>
+                    )}
+                </section>
 
-                    {/* Top Cut Table */}
-                    <div className="glass rounded-xl overflow-hidden shadow-2xl border border-white/5">
-                        <div className="p-6 border-b border-blue-primary/10 flex justify-between items-center transition-all">
-                            <div>
-                                <h2 className="text-xl font-bold text-white tracking-tight italic">Registry</h2>
-                                <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest mt-1">Tournament History</p>
+                {/* Right 4 cols: Top Rankers + Activity Heatmap */}
+                <div className="lg:col-span-4 flex flex-col gap-5">
+                    {/* Top Rankers Card */}
+                    <section className="surface-panel rounded-2xl p-5 flex-1">
+                        <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/[0.06]">
+                            <div className="flex items-center gap-2">
+                                <Trophy className="w-4 h-4 text-primary" />
+                                <h2 className="text-sm font-bold text-white tracking-tight">
+                                    Top Rankers
+                                </h2>
                             </div>
-                            <div className="flex items-center gap-4">
-                                <div className="hidden md:flex items-center gap-2">
-                                    <span className={`size-2 rounded-full ${loading ? 'bg-blue-primary animate-pulse' : 'bg-emerald-500'} `}></span>
-                                    <span className="text-[10px] font-black uppercase text-slate-400">{loading ? 'Syncing...' : 'Live Records'}</span>
-                                </div>
-                                {isAuthorized && (
-                                    <button
-                                        onClick={() => { setIsEditing(false); setNewTournament(initialNewTournament); setShowModal(true); }}
-                                        className="bg-blue-primary/10 hover:bg-blue-primary text-blue-primary hover:text-white px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 border border-blue-primary/30"
+                            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                                By Tops
+                            </span>
+                        </div>
+
+                        <div className="space-y-2">
+                            {analytics.topRankers.length > 0 ? (
+                                analytics.topRankers.map((ranker, idx) => (
+                                    <div
+                                        key={ranker.name}
+                                        onClick={() =>
+                                            isAuthorized && openPlayerConfigModal(ranker.name)
+                                        }
+                                        className={`flex items-center justify-between gap-3 p-2.5 rounded-xl bg-black/25 border border-white/[0.05] hover:border-primary/30 transition-colors ${
+                                            isAuthorized ? 'cursor-pointer' : ''
+                                        }`}
                                     >
-                                        <span className="material-symbols-outlined text-xs">add_circle</span>
-                                        Add Event
-                                    </button>
-                                )}
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <span
+                                                className={`font-mono text-xs font-bold w-6 text-center shrink-0 ${
+                                                    idx === 0
+                                                        ? 'text-primary'
+                                                        : idx === 1
+                                                        ? 'text-slate-300'
+                                                        : idx === 2
+                                                        ? 'text-amber-500'
+                                                        : 'text-slate-500'
+                                                }`}
+                                            >
+                                                #{idx + 1}
+                                            </span>
+                                            <ArchetypeAvatar
+                                                names={getPlayerCards(ranker.name)}
+                                                metadata={cardMetadata}
+                                                size="size-8"
+                                            />
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold text-white truncate">
+                                                    {ranker.name}
+                                                </p>
+                                                <p className="font-mono text-[10px] text-slate-500">
+                                                    {ranker.wins > 0
+                                                        ? `${ranker.wins} ${
+                                                              ranker.wins === 1 ? 'win' : 'wins'
+                                                          }`
+                                                        : 'Top Cut'}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20 text-primary tabular-nums shrink-0">
+                                            {ranker.tops} {ranker.tops === 1 ? 'top' : 'tops'}
+                                        </span>
+                                    </div>
+                                ))
+                            ) : (
+                                <p className="text-xs font-mono text-slate-500 text-center py-6">
+                                    Waiting for leaderboard data...
+                                </p>
+                            )}
+                        </div>
+                    </section>
+
+                    {/* Tournament Activity Heatmap Card (Reel 2 Inspired) */}
+                    <section className="surface-panel rounded-2xl p-5">
+                        <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/[0.06]">
+                            <div className="flex items-center gap-2">
+                                <Activity className="w-4 h-4 text-primary" />
+                                <h2 className="text-sm font-bold text-white tracking-tight">
+                                    Event Cadence
+                                </h2>
                             </div>
+                            <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                                10-Week Grid
+                            </span>
                         </div>
-                        <div className="overflow-x-auto overflow-y-auto max-h-[600px] custom-scrollbar">
-                            <table className="w-full text-left text-sm border-collapse">
-                                <thead className="bg-slate-900/80 sticky top-0 z-10 backdrop-blur-sm">
-                                    <tr className="text-slate-500 font-black uppercase tracking-[0.1em] text-[9px] border-b border-white/5">
-                                        <th className="px-6 py-5">Event Name</th>
-                                        <th className="px-6 py-5">Date</th>
-                                        <th className="px-6 py-5">Player Profile</th>
-                                        <th className="px-6 py-5">Deck Engine</th>
-                                        <th className="px-6 py-5">Standing</th>
-                                        <th className="px-6 py-5 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-white/5">
-                                    {!loading && filteredTournaments.length > 0 ? filteredTournaments.map((tournament) => (
-                                        tournament.results.map((result, rIdx) => (
-                                            <tr key={`${tournament.id}-${rIdx}`} className="hover:bg-white/5 transition-all group border-l-2 border-transparent hover:border-blue-primary">
-                                                <td className="px-6 py-5">
-                                                    <span className="text-slate-100 font-bold group-hover:text-white">{tournament.name}</span>
-                                                </td>
-                                                <td className="px-6 py-5 text-slate-500 font-medium">{tournament.date}</td>
-                                                <td className="px-6 py-5">
-                                                    <div 
-                                                        className={`flex items-center gap-3 ${isAuthorized ? 'cursor-pointer group/player' : ''}`} 
-                                                        onClick={() => isAuthorized && openPlayerConfigModal(result.playerName)}
-                                                    >
-                                                        <ArchetypeAvatar
-                                                            names={playerConfigs[result.playerName] || []}
-                                                            metadata={cardMetadata}
-                                                            size="size-7"
-                                                        />
-                                                        <span className={`font-bold text-slate-300 ${isAuthorized ? 'group-hover/player:text-blue-primary' : ''} font-mono text-xs transition-colors`}>{result.playerName}</span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-5">
-                                                    <div className="flex items-center gap-2">
-                                                        <ArchetypeAvatar
-                                                            names={archetypeConfigs[result.archetype] || []}
-                                                            metadata={cardMetadata}
-                                                            size="size-5"
-                                                        />
-                                                        <span className="text-slate-400 font-bold text-xs">{result.archetype}</span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-5">
-                                                    <span className={`px-2.5 py-1 rounded-sm text-[9px] font-black uppercase tracking-widest ${result.top === 'Winner' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' :
-                                                        result.top === 'Finalist' ? 'bg-gold/10 text-gold border border-gold/30' :
-                                                            'bg-blue-primary/10 text-blue-primary border border-blue-primary/30'
-                                                        }`}>
-                                                        {result.top}
-                                                    </span>
-                                                </td>
-                                                <td className="px-6 py-5 text-right">
-                                                    <div className="flex items-center justify-end gap-2 opacity-50 group-hover:opacity-100 transition-opacity">
-                                                        {isAuthorized && (
-                                                            <>
-                                                                <button
-                                                                    onClick={() => handleEditClick(tournament)}
-                                                                    className="text-slate-400 hover:text-blue-primary transition-all p-1.5 hover:bg-blue-primary/10 rounded-lg"
-                                                                    title="Edit Tournament"
-                                                                >
-                                                                    <span className="material-symbols-outlined text-sm">edit</span>
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => deleteTournament(tournament.id)}
-                                                                    className="text-slate-400 hover:text-rose-500 transition-all p-1.5 hover:bg-rose-500/10 rounded-lg"
-                                                                    title="Delete Tournament"
-                                                                >
-                                                                    <span className="material-symbols-outlined text-sm">auto_delete</span>
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )) : !loading && (
-                                        <tr>
-                                            <td colSpan={6} className="px-6 py-20 text-center text-slate-500 font-black uppercase tracking-widest text-[9px]">
-                                                No archives found matching the current filters.
-                                            </td>
-                                        </tr>
-                                    )}
-                                    {loading && (
-                                        <tr>
-                                            <td colSpan={6} className="px-6 py-20 text-center">
-                                                <div className="flex flex-col items-center gap-3">
-                                                    <div className="size-8 border-2 border-blue-primary border-t-transparent rounded-full animate-spin"></div>
-                                                    <span className="text-[10px] font-black uppercase text-slate-500 tracking-widest">Accessing records...</span>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="space-y-8">
-                    <div className="glass p-6 rounded-xl border border-gold/10 relative overflow-hidden">
-                        <div className="absolute top-0 right-0 w-24 h-24 bg-gold/5 rounded-full -mr-12 -mt-12 blur-2xl"></div>
-                        <div className="flex items-center gap-3 mb-6">
-                            <span className="material-symbols-outlined text-gold animate-bounce">workspace_premium</span>
-                            <h2 className="text-lg font-black text-white italic uppercase tracking-tight">Top Rankers</h2>
-                        </div>
-                        <div className="space-y-4">
-                            {topRankers.length > 0 ? topRankers.map((ranker, idx) => (
-                                <div key={ranker.name} className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5 hover:border-gold/30 transition-all">
-                                    <div className="flex items-center gap-3">
-                                        <div className="size-10 rounded-full border-2 border-slate-700 bg-slate-800 flex items-center justify-center text-xs font-black text-slate-300">
-                                            #{idx + 1}
-                                        </div>
-                                        <div>
-                                            <p className="text-xs font-black text-white uppercase">{ranker.name}</p>
-                                            <p className="text-[9px] text-slate-500 font-bold uppercase tracking-widest">{ranker.tops} Tops</p>
-                                        </div>
-                                    </div>
-                                    <span className="material-symbols-outlined text-gold text-lg">local_fire_department</span>
-                                </div>
-                            )) : (
-                                <p className="text-[9px] text-slate-600 uppercase text-center py-4">Waiting for leaders...</p>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="glass p-6 rounded-xl border border-white/5">
-                        <div className="flex items-center justify-between mb-6">
-                            <h2 className="text-sm font-black text-white uppercase tracking-[0.2em] italic">Meta Trends</h2>
-                            <span className="text-[10px] text-emerald-500 font-black">+ Dynamic Data</span>
-                        </div>
-                        <div className="space-y-3">
-                            {chartData.map(deck => (
-                                <div key={deck.name} className="flex items-center justify-between p-3 rounded-lg border border-white/5 hover:bg-blue-primary/5 transition-colors group relative overflow-hidden">
-                                    <div className="absolute inset-0 opacity-10 group-hover:opacity-25 transition-all duration-500">
-                                        <ArchetypeAvatar
-                                            names={archetypeConfigs[deck.name] || []}
-                                            metadata={cardMetadata}
-                                            size="w-full h-full"
-                                            className="rounded-none border-0 shadow-none blur-[1px] object-cover scale-150 group-hover:scale-110 transition-transform duration-700"
-                                        />
-                                    </div>
-                                    <div className="flex items-center gap-3 relative z-10">
-                                        <span className={`size-1.5 rounded-full ${deck.color}`}></span>
-                                        <span className="text-xs font-bold text-slate-400 group-hover:text-white uppercase">{deck.name}</span>
-                                    </div>
-                                    <div className="flex items-center gap-2 relative z-10">
-                                        <span className="text-[10px] font-black text-white">{deck.percentage.toFixed(1)}%</span>
-                                        <span className="material-symbols-outlined text-sm text-blue-primary group-hover:translate-x-1 transition-transform">trending_up</span>
-                                    </div>
-                                </div>
-                            ))}
-                            {chartData.length === 0 && (
-                                <p className="text-[9px] text-slate-600 uppercase text-center py-4 italic">No meta trends detected</p>
-                            )}
-                        </div>
-                    </div>
+                        <MetaActivityHeatmap tournaments={categoryTournaments} />
+                    </section>
                 </div>
             </div>
 
-            {showModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-background-dark/90 backdrop-blur-xl" onClick={() => { setShowModal(false); setIsEditing(false); }} />
-                    <div className="glass w-full max-w-2xl rounded-2xl overflow-hidden relative z-10 shadow-[0_0_100px_rgba(19,91,236,0.2)] border border-blue-primary/30 animate-in fade-in zoom-in duration-300">
-                        <div className="p-8 border-b border-white/5 flex justify-between items-center bg-blue-primary/10">
-                            <div className="flex items-center gap-3">
-                                <div className="size-10 rounded-xl bg-blue-primary flex items-center justify-center shadow-lg shadow-blue-primary/50">
-                                    <span className="material-symbols-outlined text-white">{isEditing ? 'edit_note' : 'data_saver_on'}</span>
-                                </div>
-                                <div>
-                                    <h2 className="text-2xl font-black text-white italic uppercase tracking-tighter">{isEditing ? 'Modify Event' : 'Event Submission'}</h2>
-                                    <p className="text-blue-primary text-[10px] font-black tracking-widest uppercase">{isEditing ? 'Update Records' : 'Community Registry'}</p>
-                                </div>
-                            </div>
-                            <button onClick={() => { setShowModal(false); setIsEditing(false); }} className="size-8 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors">
-                                <span className="material-symbols-outlined text-slate-400">close</span>
-                            </button>
+            {/* ============================================================
+                ROW 3: SEARCHABLE TOURNAMENT REGISTRY TABLE
+               ============================================================ */}
+            <section className="surface-panel rounded-2xl overflow-hidden">
+                <div className="p-5 sm:p-6 border-b border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div className="flex items-center gap-2.5">
+                            <h2 className="text-lg font-bold text-white tracking-tight">
+                                Tournament Registry
+                            </h2>
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 font-mono text-[10px] text-emerald-400">
+                                <span
+                                    className={`w-1.5 h-1.5 rounded-full ${
+                                        loading ? 'bg-primary animate-pulse' : 'bg-emerald-400'
+                                    }`}
+                                />
+                                {loading ? 'Syncing' : `${registryRows.length} records`}
+                            </span>
                         </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                            Complete log of recorded top-cut finishes in {selectedCategory}
+                        </p>
+                    </div>
 
-                        <form onSubmit={submitTournament} className="p-10 space-y-10 max-h-[75vh] overflow-y-auto custom-scrollbar">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-[0.3em]">Event Designation</label>
-                                    <input required type="text" value={newTournament.name} onChange={(e) => setNewTournament({ ...newTournament, name: e.target.value })} placeholder="e.g. Regional Championship" className="w-full bg-white/5 border-2 border-white/5 hover:border-blue-primary/30 rounded-xl px-5 py-4 text-sm text-white focus:border-blue-primary outline-none transition-all placeholder:text-slate-700 font-bold" />
+                    <div className="flex items-center gap-2.5">
+                        <div className="relative flex-1 sm:w-64">
+                            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                type="text"
+                                value={registrySearch}
+                                onChange={(e) => setRegistrySearch(e.target.value)}
+                                placeholder="Filter event, player, deck..."
+                                className="w-full pl-9 pr-3 py-2 rounded-xl bg-black/35 border border-white/[0.08] focus:border-primary/50 text-xs text-white placeholder:text-slate-500 outline-none transition-colors"
+                            />
+                        </div>
+                        {isAuthorized && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsEditing(false)
+                                    setNewTournament(initialNewTournament)
+                                    setShowModal(true)
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-primary/15 text-slate-200 hover:text-primary border border-white/[0.08] hover:border-primary/30 text-xs font-medium transition-colors cursor-pointer shrink-0"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">Add Event</span>
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                <div className="overflow-x-auto overflow-y-auto max-h-[540px] custom-scrollbar">
+                    <table className="w-full text-left text-sm border-collapse">
+                        <thead className="bg-[#0d0d13]/95 sticky top-0 z-10 backdrop-blur-sm border-b border-white/[0.06]">
+                            <tr className="text-slate-500 font-mono uppercase tracking-wider text-[10px]">
+                                <th className="px-5 py-3.5 font-medium">Event</th>
+                                <th className="px-5 py-3.5 font-medium">Date</th>
+                                <th className="px-5 py-3.5 font-medium">Player</th>
+                                <th className="px-5 py-3.5 font-medium">Archetype</th>
+                                <th className="px-5 py-3.5 font-medium">Standing</th>
+                                {isAuthorized && (
+                                    <th className="px-5 py-3.5 font-medium text-right">Actions</th>
+                                )}
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.04]">
+                            {!loading && registryRows.length > 0 ? (
+                                registryRows.map(({ tournament, result, key }) => (
+                                    <tr
+                                        key={key}
+                                        className="hover:bg-white/[0.025] transition-colors group"
+                                    >
+                                        <td className="px-5 py-3.5 font-medium text-slate-200">
+                                            {tournament.name}
+                                        </td>
+                                        <td className="px-5 py-3.5 font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                                            {tournament.date}
+                                        </td>
+                                        <td className="px-5 py-3.5">
+                                            <div
+                                                onClick={() =>
+                                                    isAuthorized &&
+                                                    openPlayerConfigModal(result.playerName)
+                                                }
+                                                className={`flex items-center gap-2.5 ${
+                                                    isAuthorized
+                                                        ? 'cursor-pointer group/player'
+                                                        : ''
+                                                }`}
+                                            >
+                                                <ArchetypeAvatar
+                                                    names={getPlayerCards(result.playerName)}
+                                                    metadata={cardMetadata}
+                                                    size="size-7"
+                                                />
+                                                <span
+                                                    className={`text-xs font-medium text-slate-200 ${
+                                                        isAuthorized
+                                                            ? 'group-hover/player:text-primary transition-colors'
+                                                            : ''
+                                                    }`}
+                                                >
+                                                    {result.playerName}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td className="px-5 py-3.5">
+                                            <div className="flex items-center gap-2">
+                                                <ArchetypeAvatar
+                                                    names={getArchetypeCards(result.archetype)}
+                                                    metadata={cardMetadata}
+                                                    size="size-6"
+                                                />
+                                                <span className="text-xs text-slate-300">
+                                                    {result.archetype}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td className="px-5 py-3.5">
+                                            <span
+                                                className={`inline-flex px-2.5 py-0.5 rounded-md border font-mono text-[10px] font-semibold uppercase tracking-wider ${standingBadgeClass(
+                                                    result.top
+                                                )}`}
+                                            >
+                                                {result.top}
+                                            </span>
+                                        </td>
+                                        {isAuthorized && (
+                                            <td className="px-5 py-3.5 text-right">
+                                                <div className="inline-flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleEditClick(tournament)}
+                                                        title="Edit Tournament"
+                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                                                    >
+                                                        <Pencil className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            deleteTournament(tournament.id)
+                                                        }
+                                                        title="Delete Tournament"
+                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        )}
+                                    </tr>
+                                ))
+                            ) : !loading ? (
+                                <tr>
+                                    <td
+                                        colSpan={isAuthorized ? 6 : 5}
+                                        className="px-6 py-16 text-center font-mono text-xs text-slate-500"
+                                    >
+                                        No tournament records match the active filters.
+                                    </td>
+                                </tr>
+                            ) : (
+                                <tr>
+                                    <td
+                                        colSpan={isAuthorized ? 6 : 5}
+                                        className="px-6 py-16 text-center"
+                                    >
+                                        <div className="flex flex-col items-center gap-3">
+                                            <div className="w-7 h-7 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                                            <span className="font-mono text-xs text-slate-500">
+                                                Loading records...
+                                            </span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            {/* ============================================================
+                MODAL 1: SUBMIT / EDIT TOURNAMENT
+               ============================================================ */}
+            <AnimatePresence>
+                {isAuthorized && showModal && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+                            onClick={() => {
+                                setShowModal(false)
+                                setIsEditing(false)
+                            }}
+                        />
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.22, ease: EASE_OUT }}
+                            className="surface-panel-gold w-full max-w-2xl rounded-2xl overflow-hidden relative z-10"
+                        >
+                            <div className="px-6 py-5 border-b border-white/[0.07] flex justify-between items-center">
+                                <div>
+                                    <h2 className="text-lg font-bold text-white">
+                                        {isEditing ? 'Edit Tournament' : 'Submit Tournament'}
+                                    </h2>
+                                    <p className="text-xs text-slate-500 mt-0.5">
+                                        {isEditing
+                                            ? 'Update recorded placements'
+                                            : 'Log top-cut results to the meta registry'}
+                                    </p>
                                 </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-[0.3em]">Category</label>
-                                    <select value={newTournament.category} onChange={(e) => setNewTournament({ ...newTournament, category: e.target.value as any })} className="w-full bg-white/5 border-2 border-white/5 hover:border-blue-primary/30 rounded-xl px-5 py-4 text-sm text-white focus:border-blue-primary outline-none transition-all font-bold cursor-pointer">
-                                        <option className="bg-slate-900" value="Advance">Advance</option>
-                                        <option className="bg-slate-900" value="Edison">Edison</option>
-                                        <option className="bg-slate-900" value="Genesis">Genesis</option>
-                                    </select>
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-[0.3em]">Chronology</label>
-                                    <input required type="date" value={newTournament.date} onChange={(e) => setNewTournament({ ...newTournament, date: e.target.value })} className="w-full bg-white/5 border-2 border-white/5 hover:border-blue-primary/30 rounded-xl px-5 py-4 text-sm text-white focus:border-blue-primary outline-none transition-all" />
-                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowModal(false)
+                                        setIsEditing(false)
+                                    }}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
                             </div>
 
-                            <div className="space-y-6">
-                                <div className="flex justify-between items-end">
-                                    <div>
-                                        <h3 className="text-xs font-black text-white italic uppercase tracking-widest">Standing List</h3>
-                                        <p className="text-[10px] text-slate-500">Add player placements for this event</p>
+                            <form
+                                onSubmit={submitTournament}
+                                className="p-6 space-y-6 max-h-[76vh] overflow-y-auto custom-scrollbar"
+                            >
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div className="space-y-1.5">
+                                        <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                            Event Name
+                                        </label>
+                                        <input
+                                            required
+                                            type="text"
+                                            value={newTournament.name}
+                                            onChange={(e) =>
+                                                setNewTournament({
+                                                    ...newTournament,
+                                                    name: e.target.value,
+                                                })
+                                            }
+                                            placeholder="e.g. Regional Championship"
+                                            className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition-colors placeholder:text-slate-600"
+                                        />
                                     </div>
-                                    <button type="button" onClick={addPlayerRow} className="bg-blue-primary/10 hover:bg-blue-primary text-blue-primary hover:text-white px-4 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all flex items-center gap-2 border border-blue-primary/30">
-                                        <span className="material-symbols-outlined text-xs">group_add</span> Add Row
+                                    <div className="space-y-1.5">
+                                        <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                            Format
+                                        </label>
+                                        <select
+                                            value={newTournament.category}
+                                            onChange={(e) =>
+                                                setNewTournament({
+                                                    ...newTournament,
+                                                    category: e.target.value as CategoryType,
+                                                })
+                                            }
+                                            className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition-colors cursor-pointer"
+                                        >
+                                            <option className="bg-[#12121a]" value="Advance">
+                                                Advance
+                                            </option>
+                                            <option className="bg-[#12121a]" value="Edison">
+                                                Edison
+                                            </option>
+                                            <option className="bg-[#12121a]" value="Genesis">
+                                                Genesis
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                            Date
+                                        </label>
+                                        <input
+                                            required
+                                            type="date"
+                                            value={newTournament.date}
+                                            onChange={(e) =>
+                                                setNewTournament({
+                                                    ...newTournament,
+                                                    date: e.target.value,
+                                                })
+                                            }
+                                            className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none transition-colors [color-scheme:dark]"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="space-y-3">
+                                    <div className="flex justify-between items-center">
+                                        <div>
+                                            <h3 className="text-xs font-semibold text-white">
+                                                Standings
+                                            </h3>
+                                            <p className="text-[11px] text-slate-500">
+                                                Add player placements for this tournament
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={addPlayerRow}
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/12 hover:bg-primary/20 text-primary border border-primary/25 text-xs font-medium transition-colors cursor-pointer"
+                                        >
+                                            <UserPlus className="w-3.5 h-3.5" />
+                                            Add Row
+                                        </button>
+                                    </div>
+
+                                    <datalist id="player-list">
+                                        {savedPlayers.map((p) => (
+                                            <option key={p} value={p} />
+                                        ))}
+                                    </datalist>
+                                    <datalist id="deck-list">
+                                        {savedDecks.map((d) => (
+                                            <option key={d} value={d} />
+                                        ))}
+                                    </datalist>
+
+                                    <div className="space-y-2.5">
+                                        {newTournament.results.map((result, idx) => (
+                                            <div
+                                                key={idx}
+                                                className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3.5 bg-black/30 rounded-xl border border-white/[0.07] items-end"
+                                            >
+                                                <div className="md:col-span-1 font-mono text-xs text-slate-500 pb-2">
+                                                    #{idx + 1}
+                                                </div>
+                                                <div className="md:col-span-4 space-y-1">
+                                                    <span className="font-mono text-[10px] uppercase text-slate-500 block">
+                                                        Player
+                                                    </span>
+                                                    <input
+                                                        required
+                                                        list="player-list"
+                                                        type="text"
+                                                        value={result.playerName}
+                                                        onChange={(e) =>
+                                                            handlePlayerChange(
+                                                                idx,
+                                                                'playerName',
+                                                                e.target.value
+                                                            )
+                                                        }
+                                                        placeholder="Player name"
+                                                        className="w-full bg-black/40 border border-white/[0.08] focus:border-primary/60 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
+                                                    />
+                                                </div>
+                                                <div className="md:col-span-3 space-y-1">
+                                                    <span className="font-mono text-[10px] uppercase text-slate-500 block">
+                                                        Placement
+                                                    </span>
+                                                    <select
+                                                        value={result.top}
+                                                        onChange={(e) =>
+                                                            handlePlayerChange(
+                                                                idx,
+                                                                'top',
+                                                                e.target.value
+                                                            )
+                                                        }
+                                                        className="w-full bg-black/40 border border-white/[0.08] focus:border-primary/60 rounded-lg px-3 py-1.5 text-xs text-white outline-none cursor-pointer"
+                                                    >
+                                                        <option className="bg-[#12121a]">Winner</option>
+                                                        <option className="bg-[#12121a]">Finalist</option>
+                                                        <option className="bg-[#12121a]">Top 4</option>
+                                                        <option className="bg-[#12121a]">Top 8</option>
+                                                        <option className="bg-[#12121a]">Top 16</option>
+                                                    </select>
+                                                </div>
+                                                <div className="md:col-span-3 space-y-1">
+                                                    <span className="font-mono text-[10px] uppercase text-slate-500 block">
+                                                        Archetype
+                                                    </span>
+                                                    <input
+                                                        required
+                                                        list="deck-list"
+                                                        type="text"
+                                                        value={result.archetype}
+                                                        onChange={(e) =>
+                                                            handlePlayerChange(
+                                                                idx,
+                                                                'archetype',
+                                                                e.target.value
+                                                            )
+                                                        }
+                                                        placeholder="Archetype"
+                                                        className="w-full bg-black/40 border border-white/[0.08] focus:border-primary/60 rounded-lg px-3 py-1.5 text-xs text-white outline-none"
+                                                    />
+                                                </div>
+                                                <div className="md:col-span-1 flex justify-end pb-1">
+                                                    {newTournament.results.length > 1 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const results =
+                                                                    newTournament.results.filter(
+                                                                        (_, i) => i !== idx
+                                                                    )
+                                                                setNewTournament({
+                                                                    ...newTournament,
+                                                                    results,
+                                                                })
+                                                            }}
+                                                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="pt-4 border-t border-white/[0.07] flex justify-end gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setShowModal(false)
+                                            setIsEditing(false)
+                                        }}
+                                        className="px-4 py-2.5 rounded-xl border border-white/[0.1] text-xs font-medium text-slate-300 hover:bg-white/[0.05] transition-colors cursor-pointer"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-bright text-background-dark text-xs font-semibold transition-colors cursor-pointer"
+                                    >
+                                        {isEditing ? 'Save Changes' : 'Submit Event'}
                                     </button>
                                 </div>
-
-                                <div className="space-y-4">
-                                    <datalist id="player-list">{savedPlayers.map(p => <option key={p} value={p} />)}</datalist>
-                                    <datalist id="deck-list">{savedDecks.map(d => <option key={d} value={d} />)}</datalist>
-
-                                    {newTournament.results.map((result, idx) => (
-                                        <div key={idx} className="grid grid-cols-1 md:grid-cols-12 gap-4 p-6 bg-white/5 rounded-2xl border-2 border-white/5 relative group hover:border-blue-primary/20 transition-all">
-                                            <div className="md:col-span-12 lg:md:col-span-1 flex items-center justify-center font-black text-slate-700 italic text-xl">
-                                                #{idx + 1}
-                                            </div>
-                                            <div className="md:col-span-12 lg:md:col-span-4 space-y-1">
-                                                <span className="text-[9px] font-black uppercase text-slate-600 block">Competitor</span>
-                                                <input required list="player-list" type="text" value={result.playerName} onChange={(e) => handlePlayerChange(idx, 'playerName', e.target.value)} placeholder="Player Username" className="w-full bg-transparent border-b border-white/10 px-0 py-1 text-sm text-white outline-none focus:border-blue-primary transition-colors font-bold" />
-                                            </div>
-                                            <div className="md:col-span-12 lg:md:col-span-3 space-y-1">
-                                                <span className="text-[9px] font-black uppercase text-slate-600 block">Placement</span>
-                                                <select value={result.top} onChange={(e) => handlePlayerChange(idx, 'top', e.target.value)} className="w-full bg-transparent border-b border-white/10 px-0 py-1 text-sm text-white outline-none focus:border-blue-primary transition-colors font-bold cursor-pointer">
-                                                    <option className="bg-slate-900">Winner</option>
-                                                    <option className="bg-slate-900">Finalist</option>
-                                                    <option className="bg-slate-900">Top 4</option>
-                                                    <option className="bg-slate-900">Top 8</option>
-                                                    <option className="bg-slate-900">Top 16</option>
-                                                </select>
-                                            </div>
-                                            <div className="md:col-span-12 lg:md:col-span-3 space-y-1">
-                                                <span className="text-[9px] font-black uppercase text-slate-600 block">Engine</span>
-                                                <input required list="deck-list" type="text" value={result.archetype} onChange={(e) => handlePlayerChange(idx, 'archetype', e.target.value)} placeholder="Archetype" className="w-full bg-transparent border-b border-white/10 px-0 py-1 text-sm text-white outline-none focus:border-blue-primary transition-colors font-bold" />
-                                            </div>
-                                            <div className="md:col-span-12 lg:md:col-span-1 flex items-center justify-end">
-                                                {newTournament.results.length > 1 && (
-                                                    <button type="button" onClick={() => { const results = newTournament.results.filter((_, i) => i !== idx); setNewTournament({ ...newTournament, results }) }} className="text-slate-700 hover:text-red-500 transition-colors p-2 hover:bg-red-500/10 rounded-lg">
-                                                        <span className="material-symbols-outlined text-sm">remove_circle</span>
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="pt-8 flex gap-6">
-                                <button type="button" onClick={() => { setShowModal(false); setIsEditing(false); }} className="flex-1 py-4 border-2 border-white/10 rounded-2xl text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-white transition-all hover:bg-white/5">
-                                    Discard
-                                </button>
-                                <button type="submit" className="flex-1 py-4 bg-blue-primary rounded-2xl text-[10px] font-black uppercase tracking-widest text-white shadow-2xl shadow-blue-primary/20 hover:bg-blue-primary/90 transition-all transform hover:-translate-y-1 active:translate-y-0">
-                                    {isEditing ? 'Update Intelligence' : 'Transmit Data'}
-                                </button>
-                            </div>
-                        </form>
+                            </form>
+                        </motion.div>
                     </div>
-                </div>
-            )}
+                )}
+            </AnimatePresence>
 
-            {showConfigModal && (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-background-dark/95 backdrop-blur-md" onClick={() => setShowConfigModal(false)} />
-                    <div className="glass w-full max-w-md rounded-2xl overflow-hidden relative z-10 border border-gold/30 shadow-[0_0_50px_rgba(255,184,0,0.1)]">
-                        <div className="p-6 border-b border-white/5 flex justify-between items-center bg-gold/5">
-                            <h2 className="text-xl font-black text-white italic uppercase tracking-tighter">Deck Configuration</h2>
-                            <button onClick={() => setShowConfigModal(false)}>
-                                <span className="material-symbols-outlined text-slate-400 hover:text-white transition-colors">close</span>
-                            </button>
-                        </div>
-                        <div className="p-8 space-y-6">
-                            <div className="space-y-4 text-center">
-                                <div className="flex justify-center gap-4">
-                                    {configCardNames.split(',').map(s => s.trim()).filter(s => s !== '').slice(0, 2).map((cardName, idx) => (
-                                        <div key={idx} className="relative group/card">
-                                            <div className="size-20 rounded-2xl bg-slate-800 border-2 border-gold/40 overflow-hidden shadow-lg shadow-gold/10 relative">
-                                                <img
-                                                    src={cardMetadata[cardName.trim().toLowerCase()]?.id
-                                                        ? `https://images.ygoprodeck.com/images/cards_cropped/${cardMetadata[cardName.trim().toLowerCase()].id}.jpg`
-                                                        : undefined}
-                                                    className="w-full h-full object-cover"
-                                                    alt={cardName}
-                                                    onError={(e) => {
-                                                        const target = e.target as HTMLImageElement;
-                                                        target.style.display = 'none';
-                                                    }}
-                                                />
-                                            </div>
-                                            <div className="absolute -bottom-2 -right-2 bg-gold text-background-dark size-6 rounded-full flex items-center justify-center text-[10px] font-black shadow-lg">
-                                                {idx + 1}
-                                            </div>
-                                        </div>
-                                    ))}
-                                    {configCardNames.split(',').map(s => s.trim()).filter(s => s !== '').length === 0 && (
-                                        <div className="size-20 rounded-2xl bg-gold/5 flex items-center justify-center border-2 border-dashed border-gold/20">
-                                            <span className="material-symbols-outlined text-gold/30 text-3xl">style</span>
-                                        </div>
-                                    )}
-                                </div>
-                                <div>
-                                    <h3 className="text-sm font-black text-white uppercase tracking-widest">{activeConfigArchetype}</h3>
-                                    <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">Assign signature cards to this engine</p>
-                                </div>
+            {/* ============================================================
+                MODAL 2: ARCHETYPE CARD ART CONFIGURATION
+               ============================================================ */}
+            <AnimatePresence>
+                {isAuthorized && showConfigModal && (
+                    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+                            onClick={() => setShowConfigModal(false)}
+                        />
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.2, ease: EASE_OUT }}
+                            className="surface-panel-gold w-full max-w-md rounded-2xl overflow-hidden relative z-10"
+                        >
+                            <div className="px-6 py-4 border-b border-white/[0.07] flex justify-between items-center">
+                                <h2 className="text-base font-bold text-white">
+                                    Archetype Visuals
+                                </h2>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowConfigModal(false)}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
                             </div>
-
-                            <div className="space-y-2 relative">
-                                <label className="text-[9px] font-black uppercase text-slate-500 tracking-widest">Card Names (Separate by comma)</label>
-                                <input
-                                    type="text"
-                                    value={configCardNames}
-                                    onChange={(e) => setConfigCardNames(e.target.value)}
-                                    onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                                    placeholder="e.g. Snake-Eye Ash, Snake-Eye Oak"
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-xs text-white outline-none focus:border-gold transition-all font-bold"
-                                />
-
-                                {showSuggestions && cardSuggestions.length > 0 && (
-                                    <div className="absolute left-0 right-0 top-full mt-2 glass border border-gold/30 rounded-xl overflow-hidden z-20 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-200">
-                                        <div className="max-h-60 overflow-y-auto custom-scrollbar">
-                                            {cardSuggestions.map((card) => (
-                                                <button
-                                                    key={card.id}
-                                                    onClick={() => selectSuggestion(card)}
-                                                    className="w-full flex items-center gap-3 p-3 hover:bg-gold/10 transition-colors text-left border-b border-white/5 last:border-0"
-                                                >
-                                                    <img
-                                                        src={card.image_url_small}
-                                                        alt=""
-                                                        className="size-8 rounded object-cover border border-white/10"
-                                                    />
-                                                    <div>
-                                                        <p className="text-[11px] font-black text-white uppercase tracking-tight">{card.name}</p>
-                                                        <p className="text-[9px] text-slate-500 font-bold uppercase">{card.type}</p>
+                            <div className="p-6 space-y-5">
+                                <div className="text-center space-y-3">
+                                    <div className="flex justify-center gap-3">
+                                        {configCardNames
+                                            .split(',')
+                                            .map((s) => s.trim())
+                                            .filter((s) => s !== '')
+                                            .slice(0, 2)
+                                            .map((cardName, idx) => (
+                                                <div key={idx} className="relative">
+                                                    <div className="size-18 rounded-xl bg-black/40 border border-primary/40 overflow-hidden">
+                                                        {cardMetadata[cardName.toLowerCase()]?.id && (
+                                                            <img
+                                                                src={`https://images.ygoprodeck.com/images/cards_cropped/${cardMetadata[cardName.toLowerCase()].id}.jpg`}
+                                                                className="w-full h-full object-cover"
+                                                                alt={cardName}
+                                                            />
+                                                        )}
                                                     </div>
-                                                </button>
+                                                    <span className="absolute -bottom-1.5 -right-1.5 bg-primary text-background-dark size-5 rounded-full flex items-center justify-center font-mono text-[10px] font-bold">
+                                                        {idx + 1}
+                                                    </span>
+                                                </div>
                                             ))}
-                                        </div>
+                                        {configCardNames
+                                            .split(',')
+                                            .map((s) => s.trim())
+                                            .filter((s) => s !== '').length === 0 && (
+                                            <div className="size-18 rounded-xl bg-white/[0.03] flex items-center justify-center border border-dashed border-white/15">
+                                                <Layers className="w-6 h-6 text-slate-500" />
+                                            </div>
+                                        )}
                                     </div>
-                                )}
+                                    <div>
+                                        <h3 className="text-sm font-bold text-white">
+                                            {activeConfigArchetype}
+                                        </h3>
+                                        <p className="text-xs text-slate-500 mt-0.5">
+                                            Assign up to 2 signature cards
+                                        </p>
+                                    </div>
+                                </div>
 
-                                <p className="text-[9px] text-slate-600 italic">Max 2 cards. These populate visuals in charts and trends.</p>
-                            </div>
+                                <div className="space-y-1.5 relative">
+                                    <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                        Card Names (comma separated)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={configCardNames}
+                                        onChange={(e) => setConfigCardNames(e.target.value)}
+                                        onBlur={() =>
+                                            setTimeout(() => setShowSuggestions(false), 200)
+                                        }
+                                        placeholder="e.g. Snake-Eye Ash, Poplar"
+                                        className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+                                    />
 
-                            <button
-                                onClick={saveArchetypeConfig}
-                                className="w-full py-4 bg-gold rounded-xl text-[10px] font-black uppercase tracking-widest text-background-dark shadow-xl shadow-gold/10 hover:bg-gold/90 transition-all active:scale-95"
-                            >
-                                Save Configuration
-                            </button>
-
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {showPlayerConfigModal && (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-background-dark/95 backdrop-blur-md" onClick={() => setShowPlayerConfigModal(false)} />
-                    <div className="glass w-full max-w-md rounded-2xl overflow-hidden relative z-10 border border-emerald-500/30 shadow-[0_0_50px_rgba(16,185,129,0.1)]">
-                        <div className="p-6 border-b border-white/5 flex justify-between items-center bg-emerald-500/5">
-                            <h2 className="text-xl font-black text-white italic uppercase tracking-tighter">Player Configuration</h2>
-                            <button onClick={() => setShowPlayerConfigModal(false)}>
-                                <span className="material-symbols-outlined text-slate-400 hover:text-white transition-colors">close</span>
-                            </button>
-                        </div>
-                        <div className="p-8 space-y-6">
-                            <div className="space-y-4 text-center">
-                                <div className="flex justify-center gap-4">
-                                    {playerCardNames.split(',').map(s => s.trim()).filter(s => s !== '').slice(0, 2).map((cardName, idx) => (
-                                        <div key={idx} className="relative group/card">
-                                            <div className="size-20 rounded-2xl bg-slate-800 border-2 border-emerald-500/40 overflow-hidden shadow-lg shadow-emerald-500/10 relative">
-                                                <img
-                                                    src={cardMetadata[cardName.trim().toLowerCase()]?.id
-                                                        ? `https://images.ygoprodeck.com/images/cards_cropped/${cardMetadata[cardName.trim().toLowerCase()].id}.jpg`
-                                                        : undefined}
-                                                    className="w-full h-full object-cover"
-                                                    alt={cardName}
-                                                    onError={(e) => {
-                                                        const target = e.target as HTMLImageElement;
-                                                        target.style.display = 'none';
-                                                    }}
-                                                />
+                                    {showSuggestions && cardSuggestions.length > 0 && (
+                                        <div className="absolute left-0 right-0 top-full mt-1.5 bg-[#12121a] border border-primary/30 rounded-xl overflow-hidden z-20 shadow-2xl">
+                                            <div className="max-h-56 overflow-y-auto custom-scrollbar">
+                                                {cardSuggestions.map((card) => (
+                                                    <button
+                                                        key={card.id}
+                                                        type="button"
+                                                        onClick={() => selectSuggestion(card)}
+                                                        className="w-full flex items-center gap-3 p-2.5 hover:bg-primary/10 transition-colors text-left border-b border-white/[0.05] last:border-0 cursor-pointer"
+                                                    >
+                                                        <img
+                                                            src={card.image_url_small}
+                                                            alt=""
+                                                            className="size-8 rounded object-cover border border-white/10"
+                                                        />
+                                                        <div className="min-w-0">
+                                                            <p className="text-xs font-semibold text-white truncate">
+                                                                {card.name}
+                                                            </p>
+                                                            <p className="text-[10px] text-slate-500">
+                                                                {card.type}
+                                                            </p>
+                                                        </div>
+                                                    </button>
+                                                ))}
                                             </div>
-                                            <div className="absolute -bottom-2 -right-2 bg-emerald-500 text-background-dark size-6 rounded-full flex items-center justify-center text-[10px] font-black shadow-lg">
-                                                {idx + 1}
-                                            </div>
-                                        </div>
-                                    ))}
-                                    {playerCardNames.split(',').map(s => s.trim()).filter(s => s !== '').length === 0 && (
-                                        <div className="size-20 rounded-2xl bg-emerald-500/5 flex items-center justify-center border-2 border-dashed border-emerald-500/20">
-                                            <span className="material-symbols-outlined text-emerald-500/30 text-3xl">person</span>
                                         </div>
                                     )}
                                 </div>
-                                <div>
-                                    <h3 className="text-sm font-black text-white uppercase tracking-widest">{activeConfigPlayer}</h3>
-                                    <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">Assign signature cards to this player</p>
-                                </div>
-                            </div>
 
-                            <div className="space-y-2 relative">
-                                <label className="text-[9px] font-black uppercase text-slate-500 tracking-widest">Card Names (Separate by comma)</label>
-                                <input
-                                    type="text"
-                                    value={playerCardNames}
-                                    onChange={(e) => setPlayerCardNames(e.target.value)}
-                                    placeholder="e.g. Blue-Eyes White Dragon, Dark Magician"
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-xs text-white outline-none focus:border-emerald-500 transition-all font-bold"
-                                />
-                                <p className="text-[9px] text-slate-600 italic">Assign representative cards for the player avatar.</p>
+                                <button
+                                    type="button"
+                                    onClick={saveArchetypeConfig}
+                                    className="w-full py-3 rounded-xl bg-primary hover:bg-primary-bright text-background-dark text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                    Save Configuration
+                                </button>
                             </div>
-
-                            <button
-                                onClick={savePlayerConfig}
-                                className="w-full py-4 bg-emerald-500 rounded-xl text-[10px] font-black uppercase tracking-widest text-background-dark shadow-xl shadow-emerald-500/10 hover:bg-emerald-400 transition-all active:scale-95"
-                            >
-                                Save Player config
-                            </button>
-                        </div>
+                        </motion.div>
                     </div>
-                </div>
-            )}
+                )}
+            </AnimatePresence>
+
+            {/* ============================================================
+                MODAL 3: PLAYER AVATAR CARD CONFIGURATION
+               ============================================================ */}
+            <AnimatePresence>
+                {isAuthorized && showPlayerConfigModal && (
+                    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+                            onClick={() => setShowPlayerConfigModal(false)}
+                        />
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.2, ease: EASE_OUT }}
+                            className="surface-panel-gold w-full max-w-md rounded-2xl overflow-hidden relative z-10"
+                        >
+                            <div className="px-6 py-4 border-b border-white/[0.07] flex justify-between items-center">
+                                <h2 className="text-base font-bold text-white">Player Avatar</h2>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPlayerConfigModal(false)}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                            <div className="p-6 space-y-5">
+                                <div className="text-center space-y-3">
+                                    <div className="flex justify-center gap-3">
+                                        {playerCardNames
+                                            .split(',')
+                                            .map((s) => s.trim())
+                                            .filter((s) => s !== '')
+                                            .slice(0, 2)
+                                            .map((cardName, idx) => (
+                                                <div key={idx} className="relative">
+                                                    <div className="size-18 rounded-xl bg-black/40 border border-primary/40 overflow-hidden">
+                                                        {cardMetadata[cardName.toLowerCase()]?.id && (
+                                                            <img
+                                                                src={`https://images.ygoprodeck.com/images/cards_cropped/${cardMetadata[cardName.toLowerCase()].id}.jpg`}
+                                                                className="w-full h-full object-cover"
+                                                                alt={cardName}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                    <span className="absolute -bottom-1.5 -right-1.5 bg-primary text-background-dark size-5 rounded-full flex items-center justify-center font-mono text-[10px] font-bold">
+                                                        {idx + 1}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        {playerCardNames
+                                            .split(',')
+                                            .map((s) => s.trim())
+                                            .filter((s) => s !== '').length === 0 && (
+                                            <div className="size-18 rounded-xl bg-white/[0.03] flex items-center justify-center border border-dashed border-white/15">
+                                                <User className="w-6 h-6 text-slate-500" />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-bold text-white">
+                                            {activeConfigPlayer}
+                                        </h3>
+                                        <p className="text-xs text-slate-500 mt-0.5">
+                                            Assign representative card art for this player
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                        Card Names (comma separated)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={playerCardNames}
+                                        onChange={(e) => setPlayerCardNames(e.target.value)}
+                                        placeholder="e.g. Blue-Eyes White Dragon, Dark Magician"
+                                        className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+                                    />
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={savePlayerConfig}
+                                    className="w-full py-3 rounded-xl bg-primary hover:bg-primary-bright text-background-dark text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                    Save Player Avatar
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
         </main>
-    );
+    )
 }

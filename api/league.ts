@@ -1,8 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { supabase, getSupabase } from './_lib/supabase';
+import { supabase } from './_lib/supabase';
+import { requireAdmin, setSecurityHeaders } from './_lib/auth';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-    const supabaseClient = getSupabase(req);
+    setSecurityHeaders(res);
 
     try {
         // GET: Fetch leagues, standings or tournament history
@@ -52,8 +53,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json(data || []);
         }
 
-        // POST: Create new League or Register Tournament
+        // POST: Create new League or Register Tournament (Admin only)
         if (req.method === 'POST') {
+            const auth = await requireAdmin(req, res);
+            if (!auth) return;
+            const supabaseClient = auth.supabaseClient;
+
             const view = req.query.view;
 
             // Create League
@@ -155,8 +160,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(201).json({ success: true, id: tournament.id });
         }
 
-        // PUT: Update League Tournament
+        // PUT: Update League Tournament (Admin only)
         if (req.method === 'PUT') {
+            const auth = await requireAdmin(req, res);
+            if (!auth) return;
+            const supabaseClient = auth.supabaseClient;
+
             const { id, league_id, tournamentName, date, participants } = req.body;
 
             if (!id || !tournamentName || !date || !participants || !Array.isArray(participants) || !league_id) {
@@ -220,8 +229,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(200).json({ success: true, id });
         }
 
-        // DELETE: Remove League Tournament
+        // DELETE: Remove League Tournament (Admin only)
         if (req.method === 'DELETE') {
+            const auth = await requireAdmin(req, res);
+            if (!auth) return;
+            const supabaseClient = auth.supabaseClient;
+
             const id = req.query.id;
             if (!id) return res.status(400).json({ error: 'Missing ID' });
 

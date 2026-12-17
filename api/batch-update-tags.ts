@@ -1,40 +1,31 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getSupabase } from './_lib/supabase';
+import { assertDeckOwner, requireAuth } from './_lib/auth';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    const { deckId, cardName, tags, userId } = req.body;
+    const auth = await requireAuth(req, res);
+    if (!auth) return;
 
-    if (!deckId || !cardName || !Array.isArray(tags)) {
+    const { deckId, cardName, tags } = req.body || {};
+    const parsedDeckId = parseInt(String(deckId), 10);
+
+    if (isNaN(parsedDeckId) || !cardName || !Array.isArray(tags)) {
         return res.status(400).json({ error: 'Invalid request body. Required: deckId, cardName, tags[]' });
     }
 
-    const supabaseClient = getSupabase(req);
-
-    // Security Check
-    const { data: deckData, error: deckError } = await supabaseClient
-        .from('decks')
-        .select('user_id')
-        .eq('id', deckId)
-        .single();
-
-    if (deckError || !deckData) {
-        return res.status(404).json({ error: 'Deck not found' });
-    }
-
-    if (deckData.user_id && deckData.user_id !== userId) {
-        return res.status(403).json({ error: 'You do not have permission to edit this deck.' });
-    }
+    // Ownership check strictly against verified JWT user
+    const deck = await assertDeckOwner(auth.supabaseClient, parsedDeckId, auth.user, res);
+    if (!deck) return;
 
     // 1. Find all cards in this deck with this name
-    const { data: cards, error: fetchError } = await supabaseClient
+    const { data: cards, error: fetchError } = await auth.supabaseClient
         .from('deck_cards')
         .select('id')
-        .eq('deck_id', deckId)
-        .ilike('card_name', cardName); // Case-insensitive match
+        .eq('deck_id', parsedDeckId)
+        .ilike('card_name', cardName);
 
     if (fetchError) {
         console.error('Error fetching cards:', fetchError);
@@ -48,7 +39,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const cardIds = (cards as { id: number }[]).map(c => c.id);
 
     // 2. Update all of them
-    const { error: updateError } = await supabaseClient
+    const { error: updateError } = await auth.supabaseClient
         .from('deck_cards')
         .update({ custom_tags: JSON.stringify(tags) })
         .in('id', cardIds);
@@ -58,7 +49,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(500).json({ error: 'Failed to update tags' });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
         status: 'Tags updated',
         count: cardIds.length,
         updatedIds: cardIds,

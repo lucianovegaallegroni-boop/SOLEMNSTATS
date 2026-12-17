@@ -1,11 +1,13 @@
 
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase } from './_lib/supabase';
+import { setSecurityHeaders } from './_lib/auth';
 import CryptoJS from 'crypto-js';
 
 const SECRET_KEY = process.env.AES_SECRET_KEY || '';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+    setSecurityHeaders(res, true);
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
     }

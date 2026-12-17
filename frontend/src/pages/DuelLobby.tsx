@@ -28,7 +28,7 @@ function generateRoomCode(): string {
 
 export default function DuelLobby() {
     const navigate = useNavigate();
-    const { user } = useAuth();
+    const { user, session } = useAuth();
     const [searchQuery, setSearchQuery] = useState('');
     const [rooms, setRooms] = useState<DuelRoom[]>([]);
     const [loading, setLoading] = useState(true);
@@ -47,9 +47,13 @@ export default function DuelLobby() {
 
     // Fetch user decks
     const fetchUserDecks = useCallback(async () => {
-        if (!user) return;
+        if (!user || !session?.access_token) return;
         try {
-            const res = await fetch(`${API_BASE_URL}/api/decks?user_id=${user.id}`);
+            const res = await fetch(`${API_BASE_URL}/api/decks`, {
+                headers: {
+                    Authorization: `Bearer ${session.access_token}`,
+                },
+            });
             if (res.ok) {
                 const data = await res.json();
                 setMyDecks(data);
@@ -60,7 +64,7 @@ export default function DuelLobby() {
         } catch (error) {
             console.error('Failed to fetch user decks:', error);
         }
-    }, [user]);
+    }, [user, session?.access_token]);
 
     // Load rooms from Supabase
     const fetchRooms = useCallback(async () => {

@@ -1,102 +1,159 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+    Award,
+    Calendar,
+    ChevronRight,
+    Crown,
+    History as HistoryIcon,
+    Medal,
+    Pencil,
+    Plus,
+    Search,
+    Settings2,
+    Trash2,
+    Trophy,
+    User,
+    UserPlus,
+    Users,
+    X,
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 import { API_BASE_URL } from '../config'
+import {
+    EASE_OUT,
+    InteractiveSurface,
+    SPRING_TACTILE,
+    StaggerContainer,
+    StaggerItem,
+} from '../components/motion/MotionPrimitives'
 
-interface League {
-    id: string;
-    name: string;
-    points_participation: number;
-    points_1st: number;
-    points_2nd: number;
-    points_3rd: number;
-    created_at: string;
+interface LeagueItem {
+    id: string
+    name: string
+    points_participation: number
+    points_1st: number
+    points_2nd: number
+    points_3rd: number
+    created_at: string
 }
 
 interface LeagueStanding {
-    player_name: string;
-    total_points: number;
-    tournaments_played: number;
-    last_active: string;
-    league_id: string;
+    player_name: string
+    total_points: number
+    tournaments_played: number
+    last_active: string
+    league_id: string
 }
 
 interface Participant {
-    playerName: string;
-    placement: string;
-    archetype?: string;
-    showInMeta?: boolean;
-    noPoints?: boolean;
-    points?: number;
+    playerName: string
+    placement: string
+    archetype?: string
+    showInMeta?: boolean
+    noPoints?: boolean
+    points?: number
 }
 
 interface LeagueResult {
-    id: string;
-    player_name: string;
-    placement: string;
-    archetype: string;
-    points: number;
-    show_in_meta: boolean;
+    id: string
+    player_name: string
+    placement: string
+    archetype: string
+    points: number
+    show_in_meta: boolean
 }
 
 interface LeagueTournament {
-    id: string;
-    name: string;
-    date: string;
-    league_id: string;
-    league_results: LeagueResult[];
+    id: string
+    name: string
+    date: string
+    league_id: string
+    league_results: LeagueResult[]
 }
 
-function ArchetypeAvatar({ names, metadata, size = 'size-8', className = '' }: { names: string[], metadata: Record<string, any>, size?: string, className?: string }) {
+function PlayerCardAvatar({
+    names,
+    metadata,
+    size = 'size-8',
+    className = '',
+}: {
+    names: string[]
+    metadata: Record<string, any>
+    size?: string
+    className?: string
+}) {
     const getUrl = (name: string) => {
-        const id = metadata[name.trim().toLowerCase()]?.id;
-        return id ? `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg` : null;
-    };
+        const id = metadata[name.trim().toLowerCase()]?.id
+        return id ? `https://images.ygoprodeck.com/images/cards_cropped/${id}.jpg` : null
+    }
 
     if (!names || names.length === 0) {
         return (
-            <div className={`${size} ${className} rounded-full bg-slate-800/50 border border-white/5 flex items-center justify-center`}>
-                <span className="material-symbols-outlined text-[10px] text-slate-600">person</span>
+            <div
+                className={`${size} ${className} rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center shrink-0`}
+            >
+                <User className="w-3.5 h-3.5 text-slate-500" />
             </div>
-        );
+        )
     }
 
     if (names.length === 1) {
-        const url = getUrl(names[0]);
+        const url = getUrl(names[0])
         return url ? (
-            <img src={url} className={`${size} ${className} rounded-full object-cover border border-white/10 shadow-lg`} alt={names[0]} />
+            <img
+                src={url}
+                className={`${size} ${className} rounded-lg object-cover border border-white/[0.12] shrink-0`}
+                alt={names[0]}
+            />
         ) : (
-            <div className={`${size} ${className} rounded-full bg-slate-800 flex items-center justify-center border border-white/5 text-[8px] font-bold text-slate-500 uppercase tracking-tighter overflow-hidden`}>
-                {names[0].substring(0, 2)}
+            <div
+                className={`${size} ${className} rounded-lg bg-white/[0.06] flex items-center justify-center border border-white/[0.08] font-mono text-[10px] font-bold text-slate-400 uppercase shrink-0`}
+            >
+                {names[0].trim().substring(0, 2)}
             </div>
-        );
+        )
     }
 
-    // Split view for 2 cards
-    const url1 = getUrl(names[0]);
-    const url2 = getUrl(names[1]);
+    const url1 = getUrl(names[0])
+    const url2 = getUrl(names[1])
 
     return (
-        <div className={`${size} ${className} rounded-full overflow-hidden flex border border-white/10 shadow-lg relative`}>
-            <div className="w-1/2 h-full border-r border-white/5 overflow-hidden">
-                {url1 ? <img src={url1} className="w-full h-full object-cover" alt={names[0]} /> : <div className="bg-slate-800 w-full h-full" />}
+        <div
+            className={`${size} ${className} rounded-lg overflow-hidden flex border border-white/[0.12] relative shrink-0 bg-surface-dark`}
+        >
+            <div className="w-1/2 h-full border-r border-white/15 overflow-hidden">
+                {url1 ? (
+                    <img src={url1} className="w-full h-full object-cover" alt={names[0]} />
+                ) : (
+                    <div className="bg-white/[0.05] w-full h-full" />
+                )}
             </div>
             <div className="w-1/2 h-full overflow-hidden">
-                {url2 ? <img src={url2} className="w-full h-full object-cover" alt={names[1]} /> : <div className="bg-slate-700 w-full h-full" />}
+                {url2 ? (
+                    <img src={url2} className="w-full h-full object-cover" alt={names[1]} />
+                ) : (
+                    <div className="bg-white/[0.08] w-full h-full" />
+                )}
             </div>
         </div>
-    );
+    )
 }
 
 export default function League() {
-    const { user, session } = useAuth()
-    const isAuthorized = user?.user_metadata?.username === 'SerSupremo' || user?.user_metadata?.role === 'admin' || user?.app_metadata?.role === 'admin';
+    const { session, isAdmin } = useAuth()
+    const { showToast } = useToast()
+    const isAuthorized = isAdmin
 
     const [activeTab, setActiveTab] = useState<'leaderboard' | 'history'>('leaderboard')
     const [standings, setStandings] = useState<LeagueStanding[]>([])
     const [history, setHistory] = useState<LeagueTournament[]>([])
-    const [leagues, setLeagues] = useState<League[]>([])
+    const [leagues, setLeagues] = useState<LeagueItem[]>([])
     const [selectedLeagueId, setSelectedLeagueId] = useState<string>('')
+    const [searchQuery, setSearchQuery] = useState('')
     const [loading, setLoading] = useState(true)
+
     const [showModal, setShowModal] = useState(false)
     const [showLeagueModal, setShowLeagueModal] = useState(false)
     const [submitting, setSubmitting] = useState(false)
@@ -122,21 +179,20 @@ export default function League() {
     const [activeConfigPlayer, setActiveConfigPlayer] = useState<string>('')
     const [playerCardNames, setPlayerCardNames] = useState<string>('')
 
-    // Form State
+    // Tournament Form State
     const [tournamentName, setTournamentName] = useState('')
-    const [tournamentDate, setTournamentDate] = useState(new Date().toISOString().split('T')[0])
+    const [tournamentDate, setTournamentDate] = useState(
+        new Date().toISOString().split('T')[0]
+    )
     const [participants, setParticipants] = useState<Participant[]>([
         { playerName: '', placement: '1st', archetype: '', showInMeta: true, noPoints: false, points: 0 },
         { playerName: '', placement: '2nd', archetype: '', showInMeta: true, noPoints: false, points: 0 },
         { playerName: '', placement: '3rd', archetype: '', showInMeta: true, noPoints: false, points: 0 },
-        { playerName: '', placement: '4th', archetype: '', showInMeta: true, noPoints: false, points: 0 }
+        { playerName: '', placement: '4th', archetype: '', showInMeta: true, noPoints: false, points: 0 },
     ])
 
     useEffect(() => {
-        const init = async () => {
-            await fetchLeagues()
-        }
-        init()
+        fetchLeagues()
     }, [])
 
     useEffect(() => {
@@ -151,7 +207,7 @@ export default function League() {
             fetchStandings(),
             fetchHistory(),
             fetchArchetypes(),
-            fetchPlayerConfigs()
+            fetchPlayerConfigs(),
         ])
         setLoading(false)
     }
@@ -171,6 +227,24 @@ export default function League() {
         }
     }
 
+    const fetchMetadata = async (names: string[]) => {
+        try {
+            const res = await fetch(`${API_BASE_URL}/api/cards`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ names }),
+            })
+            const data = await res.json()
+            // Fix: /api/cards returns metadata dictionary directly (not nested under data.cards)
+            const map = data?.cards && typeof data.cards === 'object' ? data.cards : data
+            if (map && typeof map === 'object') {
+                setCardMetadata((prev) => ({ ...prev, ...map }))
+            }
+        } catch (err) {
+            console.error('Failed to fetch metadata:', err)
+        }
+    }
+
     const fetchPlayerConfigs = async () => {
         try {
             const res = await fetch(`${API_BASE_URL}/api/players`)
@@ -179,34 +253,23 @@ export default function League() {
                 const configMap: Record<string, string[]> = {}
                 const allCardNames = new Set<string>()
                 data.forEach((p: any) => {
-                    configMap[p.name] = (p.card_names || []).map((n: string) => n.trim());
-                    configMap[p.name].forEach((name: string) => {
-                        if (name) allCardNames.add(name);
-                    });
+                    const cleaned = (p.card_names || []).map((n: string) => n.trim())
+                    configMap[p.name] = cleaned
+                    configMap[p.name.trim()] = cleaned
+                    cleaned.forEach((name: string) => {
+                        if (name) allCardNames.add(name)
+                    })
                 })
                 setPlayerConfigs(configMap)
+                setSavedPlayers((prev) =>
+                    Array.from(new Set([...prev, ...data.map((p: any) => p.name)]))
+                )
                 if (allCardNames.size > 0) {
                     fetchMetadata(Array.from(allCardNames))
                 }
             }
         } catch (err) {
             console.error('Failed to fetch player configs:', err)
-        }
-    }
-
-    const fetchMetadata = async (names: string[]) => {
-        try {
-            const res = await fetch(`${API_BASE_URL}/api/cards`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ names })
-            })
-            const data = await res.json()
-            if (data.cards) {
-                setCardMetadata(prev => ({ ...prev, ...data.cards }))
-            }
-        } catch (err) {
-            console.error('Failed to fetch metadata:', err)
         }
     }
 
@@ -228,8 +291,9 @@ export default function League() {
             const data = await res.json()
             if (Array.isArray(data)) {
                 setStandings(data)
-                // Seed player autocomplete from standings
-                setSavedPlayers((prev: string[]) => Array.from(new Set([...prev, ...data.map((p: any) => p.player_name)])))
+                setSavedPlayers((prev) =>
+                    Array.from(new Set([...prev, ...data.map((p: any) => p.player_name)]))
+                )
             }
         } catch (err) {
             console.error('Failed to fetch standings:', err)
@@ -238,7 +302,9 @@ export default function League() {
 
     const fetchHistory = async () => {
         try {
-            const res = await fetch(`${API_BASE_URL}/api/league?view=history&league_id=${selectedLeagueId}`)
+            const res = await fetch(
+                `${API_BASE_URL}/api/league?view=history&league_id=${selectedLeagueId}`
+            )
             const data = await res.json()
             if (Array.isArray(data)) setHistory(data)
         } catch (err) {
@@ -246,203 +312,294 @@ export default function League() {
         }
     }
 
+    const activeLeague = useMemo(
+        () => leagues.find((l) => l.id === selectedLeagueId) || null,
+        [leagues, selectedLeagueId]
+    )
+
+    const metrics = useMemo(() => {
+        const leader = standings[0] || null
+        const maxPoints = leader ? Number(leader.total_points) || 1 : 1
+        const avgPoints =
+            standings.length > 0
+                ? standings.reduce((acc, s) => acc + Number(s.total_points || 0), 0) /
+                  standings.length
+                : 0
+        const latestEvent = history[0] || null
+        return {
+            leader,
+            maxPoints,
+            avgPoints,
+            latestEvent,
+            podium: standings.slice(0, 3),
+        }
+    }, [standings, history])
+
+    const filteredStandings = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase()
+        if (!q) return standings.map((s, idx) => ({ ...s, rank: idx + 1 }))
+        return standings
+            .map((s, idx) => ({ ...s, rank: idx + 1 }))
+            .filter((s) => s.player_name.toLowerCase().includes(q))
+    }, [standings, searchQuery])
+
+    const getPlayerCards = (name: string) =>
+        playerConfigs[name] || playerConfigs[name.trim()] || []
+
+    // Mutations
     const deleteTournament = async (id: string) => {
+        if (!isAuthorized || !session?.access_token) {
+            showToast('Admin role required', 'error')
+            return
+        }
         if (!confirm('Are you sure you want to delete this tournament and all its points?')) return
         try {
-            const res = await fetch(`${API_BASE_URL}/api/league?id=${id}`, {
+            const res = await fetch(`${API_BASE_URL}/api/league?id=${encodeURIComponent(id)}`, {
                 method: 'DELETE',
                 headers: {
-                    ...(session?.access_token ? { 'Authorization': `Bearer ${session.access_token}` } : {})
-                }
+                    Authorization: `Bearer ${session.access_token}`,
+                },
             })
-            if (res.ok) fetchHistory()
+            if (res.ok) {
+                fetchHistory()
+                fetchStandings()
+                showToast('Tournament removed from league', 'info')
+            } else {
+                const err = await res.json().catch(() => ({}))
+                showToast(err.error || 'Failed to delete tournament', 'error')
+            }
         } catch (err) {
             console.error('Delete failed:', err)
+            showToast('Network error deleting tournament', 'error')
         }
     }
 
     const createLeague = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (!isAuthorized || !session?.access_token) {
+            showToast('Admin role required', 'error')
+            return
+        }
         setSubmitting(true)
         try {
             const res = await fetch(`${API_BASE_URL}/api/league?view=leagues`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    ...(session?.access_token ? { 'Authorization': `Bearer ${session.access_token}` } : {})
+                    Authorization: `Bearer ${session.access_token}`,
                 },
                 body: JSON.stringify({
                     name: newLeagueName,
                     points_participation: pointsParticipation,
                     points_1st: points1st,
                     points_2nd: points2nd,
-                    points_3rd: points3rd
-                })
+                    points_3rd: points3rd,
+                }),
             })
 
             if (res.ok) {
                 const data = await res.json()
-                setLeagues([...leagues, data])
+                setLeagues((prev) => [...prev, data])
                 setSelectedLeagueId(data.id)
                 setShowLeagueModal(false)
                 setNewLeagueName('')
+                showToast(`Created league "${data.name}"`, 'success')
             } else {
-                const errData = await res.json()
-                alert(`Error: ${errData.error || 'Failed to create league'}`)
+                const errData = await res.json().catch(() => ({}))
+                showToast(errData.error || 'Failed to create league', 'error')
             }
         } catch (err) {
             console.error('League creation failed:', err)
+            showToast('Network error creating league', 'error')
         } finally {
             setSubmitting(false)
         }
     }
 
-    const addParticipantRow = () => {
-        setParticipants([...participants, { playerName: '', placement: 'Participant', archetype: '', showInMeta: false, noPoints: false, points: 0 }])
-    }
-
     const handleAddPlayer = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (!isAuthorized || !session?.access_token) {
+            showToast('Admin role required', 'error')
+            return
+        }
         if (!newPlayerName.trim()) return
         setAddPlayerSubmitting(true)
         try {
             const res = await fetch(`${API_BASE_URL}/api/players`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: newPlayerName.trim() })
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify({ name: newPlayerName.trim() }),
             })
             if (res.ok) {
+                const added = newPlayerName.trim()
                 setShowAddPlayerModal(false)
                 setNewPlayerName('')
                 await fetchPlayerConfigs()
-                // Refresh savedPlayers list for autocomplete
-                const resPlayers = await fetch(`${API_BASE_URL}/api/players`)
-                const data = await resPlayers.json()
-                if (Array.isArray(data)) {
-                    setSavedPlayers(data.map((p: any) => p.name))
-                }
+                showToast(`Registered player "${added}"`, 'success')
             } else {
-                const err = await res.json()
-                alert(`Error: ${err.error || 'Failed to add player'}`)
+                const err = await res.json().catch(() => ({}))
+                showToast(err.error || 'Failed to add player', 'error')
             }
         } catch (err) {
             console.error('Add player failed:', err)
+            showToast('Network error adding player', 'error')
         } finally {
             setAddPlayerSubmitting(false)
         }
+    }
+
+    const addParticipantRow = () => {
+        setParticipants((prev) => [
+            ...prev,
+            {
+                playerName: '',
+                placement: 'Participant',
+                archetype: '',
+                showInMeta: false,
+                noPoints: false,
+                points: 0,
+            },
+        ])
     }
 
     const handleParticipantChange = (index: number, field: keyof Participant, value: any) => {
         const updated = [...participants]
         updated[index] = { ...updated[index], [field]: value }
 
-        // Auto-calculate points if placement changes and they are not "noPoints"
         if (field === 'placement' && !updated[index].noPoints) {
-            const league = leagues.find(l => l.id === selectedLeagueId);
+            const league = leagues.find((l) => l.id === selectedLeagueId)
             if (league) {
-                let pts = league.points_participation || 0;
-                const place = String(value || '').toLowerCase();
-                
-                if (place === '1st' || place === '1' || place === 'winner') pts += (league.points_1st || 0);
-                else if (place === '2nd' || place === '2' || place === 'finalist') pts += (league.points_2nd || 0);
-                else if (place.includes('3rd') || place.includes('4th') || place === '3' || place === '4' || place.includes('top 4')) pts += (league.points_3rd || 0);
-                
-                updated[index].points = pts;
+                let pts = Number(league.points_participation) || 0
+                const place = String(value || '').toLowerCase()
+                if (place === '1st' || place === '1' || place === 'winner')
+                    pts += Number(league.points_1st) || 0
+                else if (place === '2nd' || place === '2' || place === 'finalist')
+                    pts += Number(league.points_2nd) || 0
+                else if (
+                    place.includes('3rd') ||
+                    place.includes('4th') ||
+                    place === '3' ||
+                    place === '4' ||
+                    place.includes('top 4')
+                )
+                    pts += Number(league.points_3rd) || 0
+                updated[index].points = pts
             }
         }
-
         setParticipants(updated)
     }
 
     const removeParticipant = (index: number) => {
-        const updated = [...participants]
-        updated.splice(index, 1)
-        setParticipants(updated)
+        setParticipants((prev) => prev.filter((_, i) => i !== index))
     }
 
     const openPlayerConfigModal = (playerName: string) => {
+        if (!isAuthorized) return
         setActiveConfigPlayer(playerName)
-        setPlayerCardNames((playerConfigs[playerName] || []).join(', '))
+        setPlayerCardNames(getPlayerCards(playerName).join(', '))
         setShowPlayerConfigModal(true)
     }
 
     const savePlayerConfig = async () => {
+        if (!isAuthorized || !session?.access_token) {
+            showToast('Admin role required', 'error')
+            return
+        }
         if (!activeConfigPlayer) return
-        const cardNames = playerCardNames.split(',').map(s => s.trim()).filter(s => s !== '')
+        const cardNames = playerCardNames
+            .split(',')
+            .map((s) => s.trim())
+            .filter((s) => s !== '')
         try {
             const res = await fetch(`${API_BASE_URL}/api/players`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: activeConfigPlayer, card_names: cardNames })
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify({ name: activeConfigPlayer, card_names: cardNames }),
             })
             if (res.ok) {
                 setShowPlayerConfigModal(false)
                 fetchPlayerConfigs()
+                showToast(`Updated avatar for ${activeConfigPlayer}`, 'success')
             } else {
-                const err = await res.json().catch(() => ({}));
-                alert(`Error: ${err.error || 'Failed to save player configuration'}`);
+                const err = await res.json().catch(() => ({}))
+                showToast(err.error || 'Failed to save player configuration', 'error')
             }
         } catch (err) {
             console.error('Save player config failed:', err)
-            alert('Network error while saving player configuration');
+            showToast('Network error while saving player configuration', 'error')
         }
     }
 
     const openEditModal = (tournament: LeagueTournament) => {
+        if (!isAuthorized) return
         setEditingTournamentId(tournament.id)
         setTournamentName(tournament.name)
         setTournamentDate(new Date(tournament.date).toISOString().split('T')[0])
         setSelectedLeagueId(tournament.league_id)
 
-        // Transform results back to participants
-        const transformedParticipants = tournament.league_results.map(res => ({
+        const transformed: Participant[] = tournament.league_results.map((res) => ({
             playerName: res.player_name,
             placement: res.placement,
             archetype: res.archetype || '',
             points: res.points,
             showInMeta: res.show_in_meta,
-            noPoints: false
+            noPoints: false,
         }))
 
-        while (transformedParticipants.length < 4) {
-             transformedParticipants.push({ playerName: '', placement: 'Participant', archetype: '', showInMeta: false, noPoints: false, points: 0 })
+        while (transformed.length < 4) {
+            transformed.push({
+                playerName: '',
+                placement: 'Participant',
+                archetype: '',
+                showInMeta: false,
+                noPoints: false,
+                points: 0,
+            })
         }
-        
-        setParticipants(transformedParticipants)
+        setParticipants(transformed)
         setShowModal(true)
     }
 
     const submitTournament = async (e: React.FormEvent) => {
         e.preventDefault()
-        const validParticipants = participants.filter(p => p.playerName.trim() !== '')
-        if (validParticipants.length === 0) {
-            alert('Add at least one player')
+        if (!isAuthorized || !session?.access_token) {
+            showToast('Admin role required', 'error')
             return
         }
-
+        const validParticipants = participants.filter((p) => p.playerName.trim() !== '')
+        if (validParticipants.length === 0) {
+            showToast('Add at least one player', 'error')
+            return
+        }
         if (!selectedLeagueId) {
-            alert('Select a league first')
+            showToast('Select a league first', 'error')
             return
         }
 
         setSubmitting(true)
         try {
             const method = editingTournamentId ? 'PUT' : 'POST'
-            const body = {
-                id: editingTournamentId,
-                league_id: selectedLeagueId,
-                tournamentName,
-                date: tournamentDate,
-                participants: validParticipants
-            }
-
             const res = await fetch(`${API_BASE_URL}/api/league`, {
                 method,
                 headers: {
                     'Content-Type': 'application/json',
-                    ...(session?.access_token ? { 'Authorization': `Bearer ${session.access_token}` } : {})
+                    ...(session?.access_token
+                        ? { Authorization: `Bearer ${session.access_token}` }
+                        : {}),
                 },
-                body: JSON.stringify(body)
+                body: JSON.stringify({
+                    id: editingTournamentId,
+                    league_id: selectedLeagueId,
+                    tournamentName,
+                    date: tournamentDate,
+                    participants: validParticipants,
+                }),
             })
 
             if (res.ok) {
@@ -453,78 +610,117 @@ export default function League() {
                     { playerName: '', placement: '1st', archetype: '', showInMeta: true, noPoints: false, points: 0 },
                     { playerName: '', placement: '2nd', archetype: '', showInMeta: true, noPoints: false, points: 0 },
                     { playerName: '', placement: '3rd', archetype: '', showInMeta: true, noPoints: false, points: 0 },
-                    { playerName: '', placement: '4th', archetype: '', showInMeta: true, noPoints: false, points: 0 }
+                    { playerName: '', placement: '4th', archetype: '', showInMeta: true, noPoints: false, points: 0 },
                 ])
-                if (activeTab === 'leaderboard') fetchStandings()
-                else fetchHistory()
+                await Promise.all([fetchStandings(), fetchHistory()])
+                showToast(
+                    editingTournamentId ? 'Tournament updated' : 'Tournament synced to league',
+                    'success'
+                )
             } else {
-                const errData = await res.json()
-                alert(`Error: ${errData.error || 'Failed to submit'}`)
+                const errData = await res.json().catch(() => ({}))
+                showToast(errData.error || 'Failed to save tournament', 'error')
             }
         } catch (err) {
             console.error('Submission failed:', err)
+            showToast('Network error submitting tournament', 'error')
         } finally {
             setSubmitting(false)
         }
     }
 
     return (
-        <main className="flex-1 p-6 lg:p-12 max-w-[1200px] mx-auto w-full relative">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+            {/* Header + Controls */}
+            <header className="flex flex-col xl:flex-row xl:items-end justify-between gap-5 pb-5 border-b border-white/[0.06]">
                 <div>
-                    <h1 className="text-4xl font-black text-white uppercase italic tracking-tighter mb-2">
-                        Competitive <span className="text-emerald-500">League</span>
-                    </h1>
-                    <div className="flex flex-wrap gap-4 mt-4">
-                        <button
-                            onClick={() => setActiveTab('leaderboard')}
-                            className={`text-[10px] font-black uppercase tracking-[0.2em] px-4 py-2 rounded-md transition-all ${activeTab === 'leaderboard' ? 'bg-emerald-500 text-background-dark shadow-lg shadow-emerald-500/20' : 'text-slate-500 hover:text-slate-300'}`}
-                        >
-                            Leaderboard
-                        </button>
-                        <button
-                            onClick={() => setActiveTab('history')}
-                            className={`text-[10px] font-black uppercase tracking-[0.2em] px-4 py-2 rounded-md transition-all ${activeTab === 'history' ? 'bg-emerald-500 text-background-dark shadow-lg shadow-emerald-500/20' : 'text-slate-500 hover:text-slate-300'}`}
-                        >
-                            History
-                        </button>
-                        
-                        {/* League Selector */}
-                        <div className="flex items-center gap-2 ml-2 border-l border-white/10 pl-4">
-                            <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Active League:</span>
-                            <select 
-                                value={selectedLeagueId} 
-                                onChange={(e) => setSelectedLeagueId(e.target.value)}
-                                className="bg-slate-900 border border-white/10 rounded-md px-3 py-1 text-[10px] font-black text-emerald-400 uppercase outline-none focus:border-emerald-500/50"
-                            >
-                                {leagues.map(l => (
-                                    <option key={l.id} value={l.id}>{l.name}</option>
-                                ))}
-                                {leagues.length === 0 && <option value="">No leagues found</option>}
-                            </select>
-                        </div>
+                    <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-primary/90 mb-2">
+                        <span className="h-px w-5 bg-primary/70" />
+                        <span>Seasonal Circuit</span>
                     </div>
+                    <h1 className="text-3xl sm:text-4xl font-bold tracking-[-0.03em] text-white leading-tight">
+                        Competitive League
+                    </h1>
+                    <p className="text-sm text-slate-400 mt-1.5">
+                        Cumulative points leaderboard, podium finishes, and tournament logs.
+                    </p>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {/* Animated View Tabs */}
+                    <div className="flex items-center p-1 rounded-xl bg-surface-dark border border-white/[0.08]">
+                        {(
+                            [
+                                { id: 'leaderboard', label: 'Standings', icon: Trophy },
+                                { id: 'history', label: 'History', icon: HistoryIcon },
+                            ] as const
+                        ).map((tab) => {
+                            const Icon = tab.icon
+                            const active = activeTab === tab.id
+                            return (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={`relative px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
+                                        active
+                                            ? 'text-background-dark font-semibold'
+                                            : 'text-slate-400 hover:text-slate-200'
+                                    }`}
+                                >
+                                    {active && (
+                                        <motion.span
+                                            layoutId="league-view-tab"
+                                            transition={SPRING_TACTILE}
+                                            className="absolute inset-0 rounded-lg bg-primary"
+                                        />
+                                    )}
+                                    <Icon className="w-3.5 h-3.5 relative z-10" />
+                                    <span className="relative z-10">{tab.label}</span>
+                                </button>
+                            )
+                        })}
+                    </div>
+
+                    {/* Active Circuit Select */}
+                    <select
+                        value={selectedLeagueId}
+                        onChange={(e) => setSelectedLeagueId(e.target.value)}
+                        aria-label="Select league"
+                        className="bg-surface-dark border border-white/[0.09] focus:border-primary/60 rounded-xl px-3.5 py-2 text-xs font-medium text-white outline-none cursor-pointer"
+                    >
+                        {leagues.map((l) => (
+                            <option key={l.id} value={l.id} className="bg-[#12121a]">
+                                {l.name}
+                            </option>
+                        ))}
+                        {leagues.length === 0 && (
+                            <option value="" className="bg-[#12121a]">
+                                No leagues
+                            </option>
+                        )}
+                    </select>
+
                     {isAuthorized && (
                         <>
                             <button
+                                type="button"
                                 onClick={() => setShowAddPlayerModal(true)}
-                                className="bg-sky-500 hover:bg-sky-400 text-background-dark px-5 py-3 rounded-lg text-xs font-black uppercase italic tracking-widest flex items-center gap-2 transition-all shadow-lg shadow-sky-500/20 border border-white/5"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-xs font-medium text-slate-200 transition-colors cursor-pointer"
                             >
-                                <span className="material-icons text-sm">person_add</span>
-                                + Jugador
+                                <UserPlus className="w-3.5 h-3.5 text-primary" />
+                                <span>Player</span>
                             </button>
                             <button
+                                type="button"
                                 onClick={() => setShowLeagueModal(true)}
-                                className="bg-slate-800 hover:bg-slate-700 text-white px-5 py-3 rounded-lg text-xs font-black uppercase italic tracking-widest flex items-center gap-2 transition-all border border-white/5"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-xs font-medium text-slate-200 transition-colors cursor-pointer"
                             >
-                                <span className="material-icons text-sm">settings</span>
-                                New League
+                                <Settings2 className="w-3.5 h-3.5 text-slate-400" />
+                                <span>New League</span>
                             </button>
                             <button
+                                type="button"
                                 onClick={() => {
                                     setEditingTournamentId(null)
                                     setTournamentName('')
@@ -533,509 +729,1108 @@ export default function League() {
                                         { playerName: '', placement: '1st', archetype: '', showInMeta: true, noPoints: false, points: 0 },
                                         { playerName: '', placement: '2nd', archetype: '', showInMeta: true, noPoints: false, points: 0 },
                                         { playerName: '', placement: '3rd', archetype: '', showInMeta: true, noPoints: false, points: 0 },
-                                        { playerName: '', placement: '4th', archetype: '', showInMeta: true, noPoints: false, points: 0 }
+                                        { playerName: '', placement: '4th', archetype: '', showInMeta: true, noPoints: false, points: 0 },
                                     ])
                                     setShowModal(true)
                                 }}
-                                className="bg-emerald-500 hover:bg-emerald-400 text-background-dark px-5 py-3 rounded-lg text-sm font-black uppercase italic tracking-widest flex items-center gap-2 transition-all shadow-lg shadow-emerald-500/20 transform hover:-translate-y-1"
+                                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary-bright text-background-dark font-semibold text-xs transition-colors shadow-[0_8px_24px_-8px_rgba(212,175,55,0.45)] cursor-pointer"
                             >
-                                <span className="material-icons text-sm">add_circle</span>
-                                Register Tournament
+                                <Plus className="w-4 h-4" />
+                                <span>Register Tournament</span>
                             </button>
                         </>
                     )}
                 </div>
-            </div>
+            </header>
 
-            {/* Content Area */}
-            {activeTab === 'leaderboard' ? (
-                /* Leaderboard Table */
-                <div className="glass rounded-xl overflow-hidden shadow-2xl border border-emerald-500/10 relative">
-                    <div className="p-6 border-b border-emerald-500/10 flex justify-between items-center bg-slate-900/50">
-                        <div>
-                            <h2 className="text-xl font-bold text-white tracking-tight italic">
-                                {leagues.find(l => l.id === selectedLeagueId)?.name || 'Standings'}
-                            </h2>
-                            <p className="text-slate-500 text-[10px] font-black uppercase tracking-widest mt-1">Current Circuit</p>
+            {/* Row 1: 4 Dark Bento KPI Cards */}
+            <StaggerContainer className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <StaggerItem>
+                    <InteractiveSurface className="surface-panel-gold rounded-2xl p-5 h-full">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-primary/90">
+                                Circuit Leader
+                            </span>
+                            <div className="w-8 h-8 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center">
+                                <Crown className="w-4 h-4 text-primary" />
+                            </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <span className={`size-2 rounded-full ${loading ? 'bg-sky-500 animate-pulse' : 'bg-emerald-500'}`}></span>
-                            <span className="text-[10px] font-black uppercase text-slate-400">{loading ? 'Syncing...' : 'Live Ranking'}</span>
-                        </div>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm border-collapse">
-                            <thead className="bg-slate-900/80 sticky top-0 z-10 backdrop-blur-sm">
-                                <tr className="text-slate-500 font-black uppercase tracking-[0.1em] text-[10px] border-b border-white/5">
-                                    <th className="px-6 py-5 w-16 text-center">Rank</th>
-                                    <th className="px-6 py-5">Player Name</th>
-                                    <th className="px-6 py-5 text-center">Tournaments</th>
-                                    <th className="px-6 py-5 text-center text-emerald-400">Total Points</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-white/5">
-                                {!loading && standings.length > 0 ? standings.map((player, idx) => (
-                                    <tr key={player.player_name} className="hover:bg-white/5 transition-all group border-l-2 border-transparent hover:border-emerald-500">
-                                        <td className="px-6 py-5 text-center">
-                                            {idx === 0 ? <span className="material-icons text-yellow-400 text-lg">workspace_premium</span> :
-                                                idx === 1 ? <span className="material-icons text-slate-300 text-lg">workspace_premium</span> :
-                                                    idx === 2 ? <span className="material-icons text-amber-700 text-lg">workspace_premium</span> :
-                                                        <span className="text-slate-400 font-bold block">{idx + 1}</span>}
-                                        </td>
-                                        <td className="px-6 py-5">
-                                            <div 
-                                                className={`flex items-center gap-3 ${isAuthorized ? 'cursor-pointer group/player' : ''}`} 
-                                                onClick={() => isAuthorized && openPlayerConfigModal(player.player_name)}
-                                            >
-                                                <ArchetypeAvatar
-                                                    names={playerConfigs[player.player_name] || []}
-                                                    metadata={cardMetadata}
-                                                    size="size-8"
-                                                />
-                                                <span className={`font-bold text-slate-100 ${isAuthorized ? 'group-hover/player:text-emerald-400' : ''} text-base`}>{player.player_name}</span>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-5 text-center text-slate-400 font-medium">{player.tournaments_played}</td>
-                                        <td className="px-6 py-5 text-center">
-                                            <span className={`px-3 py-1.5 rounded-md text-xs font-black uppercase tracking-widest ${idx === 0 ? 'bg-yellow-400/10 text-yellow-400 border border-yellow-400/30' : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'}`}>
-                                                {player.total_points} PTS
-                                            </span>
-                                        </td>
-                                    </tr>
-                                )) : !loading && <tr><td colSpan={4} className="px-6 py-20 text-center text-slate-500 font-black uppercase tracking-widest text-[10px]">No archives found.</td></tr>}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            ) : (
-                /* History / Tournaments List */
-                <div className="space-y-4">
-                    {loading ? (
-                        <div className="flex justify-center py-20"><div className="size-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div></div>
-                    ) : history.length > 0 ? history.map((tournament) => (
-                        <div key={tournament.id} className="glass rounded-xl border border-white/5 overflow-hidden transition-all">
-                            <div
-                                className="p-5 flex items-center justify-between cursor-pointer hover:bg-white/5 transition-colors"
-                                onClick={() => setExpandedTournamentId(expandedTournamentId === tournament.id ? null : tournament.id)}
-                            >
-                                <div className="flex items-center gap-4">
-                                    <span className={`material-icons text-slate-500 transition-transform ${expandedTournamentId === tournament.id ? 'rotate-90 text-emerald-500' : ''}`}>chevron_right</span>
-                                    <div>
-                                        <h3 className="text-lg font-bold text-white tracking-tight">{tournament.name}</h3>
-                                        <p className="text-[10px] font-black uppercase text-slate-500 tracking-widest">{new Date(tournament.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+                        {metrics.leader ? (
+                            <div className="flex items-center gap-3">
+                                <PlayerCardAvatar
+                                    names={getPlayerCards(metrics.leader.player_name)}
+                                    metadata={cardMetadata}
+                                    size="size-10"
+                                />
+                                <div className="min-w-0">
+                                    <div className="text-base font-bold text-white truncate">
+                                        {metrics.leader.player_name}
                                     </div>
-                                </div>
-                                <div className="flex items-center gap-6">
-                                    <div className="text-right">
-                                        <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest block">{tournament.league_results?.length} Players</span>
+                                    <div className="font-mono text-xs text-primary font-semibold tabular-nums mt-0.5">
+                                        {Number(metrics.leader.total_points).toFixed(2)} PTS ·{' '}
+                                        {metrics.leader.tournaments_played} events
                                     </div>
-                                    {isAuthorized && (
-                                        <>
-                                            <button
-                                                onClick={(e) => { e.stopPropagation(); openEditModal(tournament); }}
-                                                className="text-slate-600 hover:text-sky-500 transition-colors p-2"
-                                                title="Edit Tournament"
-                                            >
-                                                <span className="material-icons text-sm">edit</span>
-                                            </button>
-                                            <button
-                                                onClick={(e) => { e.stopPropagation(); deleteTournament(tournament.id); }}
-                                                className="text-slate-600 hover:text-red-500 transition-colors p-2"
-                                                title="Delete Tournament"
-                                            >
-                                                <span className="material-icons text-sm">delete</span>
-                                            </button>
-                                        </>
-                                    )}
                                 </div>
                             </div>
+                        ) : (
+                            <div className="text-sm text-slate-500 font-mono">No rankings yet</div>
+                        )}
+                    </InteractiveSurface>
+                </StaggerItem>
 
-                            {expandedTournamentId === tournament.id && (
-                                <div className="border-t border-white/5 bg-black/20 overflow-x-auto">
-                                    <table className="w-full text-left text-[11px] border-collapse">
-                                        <thead>
-                                            <tr className="text-slate-500 font-black uppercase text-[9px] border-b border-white/5">
-                                                <th className="px-6 py-3">Player</th>
-                                                <th className="px-6 py-3">Placement</th>
-                                                <th className="px-6 py-3">Archetype</th>
-                                                <th className="px-6 py-3 text-right">Points</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-white/5">
-                                            {tournament.league_results?.sort((a, b) => b.points - a.points).map((res) => (
-                                                <tr key={res.id} className="hover:bg-white/5">
-                                                    <td className="px-6 py-3">
-                                                        <div 
-                                                            className={`flex items-center gap-3 ${isAuthorized ? 'cursor-pointer group/player' : ''}`} 
-                                                            onClick={() => isAuthorized && openPlayerConfigModal(res.player_name)}
-                                                        >
-                                                            <ArchetypeAvatar
-                                                                names={playerConfigs[res.player_name] || []}
-                                                                metadata={cardMetadata}
-                                                                size="size-6"
-                                                            />
-                                                            <span className={`text-xs font-bold text-slate-300 ${isAuthorized ? 'group-hover/player:text-blue-primary' : ''} transition-colors`}>{res.player_name}</span>
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-6 py-3 text-slate-400 font-black uppercase tracking-tighter">{res.placement}</td>
-                                                    <td className="px-6 py-3">
-                                                        {res.archetype ? <span className="text-emerald-500 font-bold">{res.archetype}</span> : <span className="text-slate-600 italic">No Deck recorded</span>}
-                                                    </td>
-                                                    <td className="px-6 py-3 text-right font-black text-white">{res.points} PTS</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
+                <StaggerItem>
+                    <InteractiveSurface className="surface-panel rounded-2xl p-5 h-full">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                                Competitors
+                            </span>
+                            <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center">
+                                <Users className="w-4 h-4 text-slate-300" />
+                            </div>
+                        </div>
+                        <div className="font-mono text-3xl font-bold text-white tabular-nums">
+                            {standings.length}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1.5 font-mono tabular-nums">
+                            Avg {metrics.avgPoints.toFixed(1)} PTS per player
+                        </p>
+                    </InteractiveSurface>
+                </StaggerItem>
+
+                <StaggerItem>
+                    <InteractiveSurface className="surface-panel rounded-2xl p-5 h-full">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                                Events Logged
+                            </span>
+                            <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center">
+                                <Calendar className="w-4 h-4 text-slate-300" />
+                            </div>
+                        </div>
+                        <div className="font-mono text-3xl font-bold text-white tabular-nums">
+                            {history.length}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-1.5 truncate">
+                            {metrics.latestEvent
+                                ? `Latest: ${new Date(metrics.latestEvent.date).toLocaleDateString()}`
+                                : 'No events recorded'}
+                        </p>
+                    </InteractiveSurface>
+                </StaggerItem>
+
+                <StaggerItem>
+                    <InteractiveSurface className="surface-panel rounded-2xl p-5 h-full">
+                        <div className="flex items-center justify-between mb-3">
+                            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+                                Scoring System
+                            </span>
+                            <div className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center">
+                                <Award className="w-4 h-4 text-primary" />
+                            </div>
+                        </div>
+                        {activeLeague ? (
+                            <div className="grid grid-cols-4 gap-1.5 text-center">
+                                {[
+                                    { label: '1st', val: activeLeague.points_1st, hi: true },
+                                    { label: '2nd', val: activeLeague.points_2nd },
+                                    { label: '3rd', val: activeLeague.points_3rd },
+                                    { label: 'Part', val: activeLeague.points_participation },
+                                ].map((rule) => (
+                                    <div
+                                        key={rule.label}
+                                        className="py-1.5 px-1 rounded-lg bg-black/30 border border-white/[0.06]"
+                                    >
+                                        <div
+                                            className={`font-mono text-xs font-bold tabular-nums ${
+                                                rule.hi ? 'text-primary' : 'text-white'
+                                            }`}
+                                        >
+                                            +{rule.val}
+                                        </div>
+                                        <div className="font-mono text-[9px] text-slate-500 uppercase">
+                                            {rule.label}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="text-xs text-slate-500 font-mono">Select a league</p>
+                        )}
+                    </InteractiveSurface>
+                </StaggerItem>
+            </StaggerContainer>
+
+            {/* Main View: Standings vs History */}
+            {activeTab === 'leaderboard' ? (
+                <div className="space-y-5">
+                    {/* Top 3 Podium Row */}
+                    {!loading && metrics.podium.length >= 3 && (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {metrics.podium.map((player, idx) => {
+                                const rankAccent =
+                                    idx === 0
+                                        ? 'border-primary/40 bg-primary/[0.06]'
+                                        : idx === 1
+                                        ? 'border-slate-300/20 bg-white/[0.025]'
+                                        : 'border-amber-600/30 bg-amber-500/[0.03]'
+                                const medalColor =
+                                    idx === 0
+                                        ? 'text-primary'
+                                        : idx === 1
+                                        ? 'text-slate-300'
+                                        : 'text-amber-500'
+
+                                return (
+                                    <InteractiveSurface
+                                        key={player.player_name}
+                                        onClick={() =>
+                                            isAuthorized &&
+                                            openPlayerConfigModal(player.player_name)
+                                        }
+                                        className={`rounded-2xl border p-4 flex items-center justify-between gap-3 ${rankAccent} ${
+                                            isAuthorized ? 'cursor-pointer' : ''
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <div className="relative">
+                                                <PlayerCardAvatar
+                                                    names={getPlayerCards(player.player_name)}
+                                                    metadata={cardMetadata}
+                                                    size="size-11"
+                                                />
+                                                <span
+                                                    className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-surface-dark border border-white/15 flex items-center justify-center font-mono text-[10px] font-bold ${medalColor}`}
+                                                >
+                                                    {idx + 1}
+                                                </span>
+                                            </div>
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-bold text-white truncate">
+                                                    {player.player_name}
+                                                </p>
+                                                <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+                                                    {player.tournaments_played}{' '}
+                                                    {player.tournaments_played === 1
+                                                        ? 'event'
+                                                        : 'events'}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="text-right shrink-0">
+                                            <div
+                                                className={`font-mono text-base font-bold tabular-nums ${medalColor}`}
+                                            >
+                                                {Number(player.total_points).toFixed(2)}
+                                            </div>
+                                            <div className="font-mono text-[9px] uppercase tracking-wider text-slate-500">
+                                                PTS
+                                            </div>
+                                        </div>
+                                    </InteractiveSurface>
+                                )
+                            })}
+                        </div>
+                    )}
+
+                    {/* Full Standings Table */}
+                    <section className="surface-panel rounded-2xl overflow-hidden">
+                        <div className="p-5 sm:p-6 border-b border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div>
+                                <div className="flex items-center gap-2.5">
+                                    <h2 className="text-lg font-bold text-white tracking-tight">
+                                        {activeLeague?.name || 'Standings'}
+                                    </h2>
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 font-mono text-[10px] text-emerald-400">
+                                        <span
+                                            className={`w-1.5 h-1.5 rounded-full ${
+                                                loading
+                                                    ? 'bg-primary animate-pulse'
+                                                    : 'bg-emerald-400'
+                                            }`}
+                                        />
+                                        {loading ? 'Syncing' : 'Live Ranking'}
+                                    </span>
                                 </div>
-                            )}
-                        </div>
-                    )) : <div className="text-center py-20 text-slate-500 uppercase font-black text-[10px]">No tournament history available.</div>}
-                </div>
-            )}
+                                <p className="text-xs text-slate-500 mt-0.5">
+                                    {isAuthorized
+                                        ? 'Click a player row to customize their signature card avatar'
+                                        : 'Official seasonal points and event standings'}
+                                </p>
+                            </div>
 
-            {/* Modal for creating a new league */}
-            {showLeagueModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/95 backdrop-blur-md">
-                    <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
-                        <div className="p-6 border-b border-white/10 flex justify-between items-center bg-black/20">
-                            <h2 className="text-xl font-black uppercase text-white tracking-widest italic">Create New League</h2>
-                            <button onClick={() => setShowLeagueModal(false)} className="text-slate-400 hover:text-white transition-colors">
-                                <span className="material-icons">close</span>
-                            </button>
-                        </div>
-
-                        <form onSubmit={createLeague} className="p-6 space-y-6">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">League Name</label>
-                                <input 
-                                    type="text" 
-                                    required 
-                                    value={newLeagueName} 
-                                    onChange={e => setNewLeagueName(e.target.value)} 
-                                    className="w-full bg-slate-800 border border-white/5 rounded-lg px-4 py-2.5 text-white focus:border-emerald-500/50 outline-none transition-colors" 
-                                    placeholder="e.g. Summer Season 2026" 
+                            <div className="relative sm:w-64">
+                                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    placeholder="Search competitor..."
+                                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-black/35 border border-white/[0.08] focus:border-primary/50 text-xs text-white placeholder:text-slate-500 outline-none transition-colors"
                                 />
                             </div>
+                        </div>
 
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">Participation Pts</label>
-                                    <input 
-                                        type="number" 
-                                        required 
-                                        step="0.01"
-                                        value={pointsParticipation} 
-                                        onChange={e => setPointsParticipation(parseFloat(e.target.value))} 
-                                        className="w-full bg-slate-800 border border-white/5 rounded-lg px-4 py-2.5 text-white focus:border-emerald-500/50 outline-none transition-colors" 
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">1st Place Pts</label>
-                                    <input 
-                                        type="number" 
-                                        required 
-                                        step="0.01"
-                                        value={points1st} 
-                                        onChange={e => setPoints1st(parseFloat(e.target.value))} 
-                                        className="w-full bg-slate-800 border border-white/5 rounded-lg px-4 py-2.5 text-white focus:border-emerald-500/50 outline-none transition-colors" 
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">2nd Place Pts</label>
-                                    <input 
-                                        type="number" 
-                                        required 
-                                        step="0.01"
-                                        value={points2nd} 
-                                        onChange={e => setPoints2nd(parseFloat(e.target.value))} 
-                                        className="w-full bg-slate-800 border border-white/5 rounded-lg px-4 py-2.5 text-white focus:border-emerald-500/50 outline-none transition-colors" 
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">3rd/4th Place Pts</label>
-                                    <input 
-                                        type="number" 
-                                        required 
-                                        step="0.01"
-                                        value={points3rd} 
-                                        onChange={e => setPoints3rd(parseFloat(e.target.value))} 
-                                        className="w-full bg-slate-800 border border-white/5 rounded-lg px-4 py-2.5 text-white focus:border-emerald-500/50 outline-none transition-colors" 
-                                    />
-                                </div>
-                            </div>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left text-sm border-collapse">
+                                <thead className="bg-[#0d0d13]/95 border-b border-white/[0.06]">
+                                    <tr className="text-slate-500 font-mono uppercase tracking-wider text-[10px]">
+                                        <th className="px-5 py-3.5 w-16 text-center font-medium">
+                                            Rank
+                                        </th>
+                                        <th className="px-5 py-3.5 font-medium">Competitor</th>
+                                        <th className="px-5 py-3.5 text-center font-medium">
+                                            Events
+                                        </th>
+                                        <th className="px-5 py-3.5 hidden sm:table-cell font-medium w-48">
+                                            Progress
+                                        </th>
+                                        <th className="px-5 py-3.5 text-right font-medium">
+                                            Total Points
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/[0.04]">
+                                    {!loading && filteredStandings.length > 0 ? (
+                                        filteredStandings.map((player) => {
+                                            const pct = Math.min(
+                                                100,
+                                                (Number(player.total_points) / metrics.maxPoints) *
+                                                    100
+                                            )
+                                            return (
+                                                <tr
+                                                    key={player.player_name}
+                                                    className="hover:bg-white/[0.025] transition-colors group"
+                                                >
+                                                    <td className="px-5 py-3.5 text-center">
+                                                        {player.rank <= 3 ? (
+                                                            <span
+                                                                className={`inline-flex items-center justify-center ${
+                                                                    player.rank === 1
+                                                                        ? 'text-primary'
+                                                                        : player.rank === 2
+                                                                        ? 'text-slate-300'
+                                                                        : 'text-amber-500'
+                                                                }`}
+                                                            >
+                                                                <Medal className="w-4 h-4" />
+                                                            </span>
+                                                        ) : (
+                                                            <span className="font-mono text-xs text-slate-500 tabular-nums">
+                                                                #{player.rank}
+                                                            </span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-5 py-3.5">
+                                                        <div
+                                                            onClick={() =>
+                                                                isAuthorized &&
+                                                                openPlayerConfigModal(
+                                                                    player.player_name
+                                                                )
+                                                            }
+                                                            className={`flex items-center gap-3 ${
+                                                                isAuthorized
+                                                                    ? 'cursor-pointer group/player'
+                                                                    : ''
+                                                            }`}
+                                                        >
+                                                            <PlayerCardAvatar
+                                                                names={getPlayerCards(
+                                                                    player.player_name
+                                                                )}
+                                                                metadata={cardMetadata}
+                                                                size="size-8"
+                                                            />
+                                                            <span
+                                                                className={`text-sm font-semibold text-slate-100 ${
+                                                                    isAuthorized
+                                                                        ? 'group-hover/player:text-primary transition-colors'
+                                                                        : ''
+                                                                }`}
+                                                            >
+                                                                {player.player_name}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-5 py-3.5 text-center font-mono text-xs text-slate-400 tabular-nums">
+                                                        {player.tournaments_played}
+                                                    </td>
+                                                    <td className="px-5 py-3.5 hidden sm:table-cell">
+                                                        <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                                                            <div
+                                                                className={`h-full rounded-full ${
+                                                                    player.rank === 1
+                                                                        ? 'bg-primary'
+                                                                        : 'bg-primary/55'
+                                                                }`}
+                                                                style={{ width: `${pct}%` }}
+                                                            />
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-5 py-3.5 text-right">
+                                                        <span
+                                                            className={`inline-flex px-2.5 py-1 rounded-lg border font-mono text-xs font-semibold tabular-nums ${
+                                                                player.rank === 1
+                                                                    ? 'bg-primary/15 text-primary border-primary/35'
+                                                                    : 'bg-white/[0.04] text-slate-200 border-white/[0.08]'
+                                                            }`}
+                                                        >
+                                                            {Number(player.total_points).toFixed(2)}{' '}
+                                                            PTS
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            )
+                                        })
+                                    ) : !loading ? (
+                                        <tr>
+                                            <td
+                                                colSpan={5}
+                                                className="px-6 py-16 text-center font-mono text-xs text-slate-500"
+                                            >
+                                                No standings found.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        <tr>
+                                            <td colSpan={5} className="px-6 py-16 text-center">
+                                                <div className="w-7 h-7 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            ) : (
+                /* History Accordions */
+                <div className="space-y-3">
+                    {loading ? (
+                        <div className="flex justify-center py-20">
+                            <div className="w-7 h-7 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                        </div>
+                    ) : history.length > 0 ? (
+                        history.map((tournament) => {
+                            const isOpen = expandedTournamentId === tournament.id
+                            return (
+                                <div
+                                    key={tournament.id}
+                                    className="surface-panel rounded-2xl overflow-hidden"
+                                >
+                                    <div
+                                        onClick={() =>
+                                            setExpandedTournamentId(isOpen ? null : tournament.id)
+                                        }
+                                        className="p-4 sm:p-5 flex items-center justify-between gap-4 cursor-pointer hover:bg-white/[0.025] transition-colors"
+                                    >
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <ChevronRight
+                                                className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${
+                                                    isOpen ? 'rotate-90 text-primary' : ''
+                                                }`}
+                                            />
+                                            <div className="min-w-0">
+                                                <h3 className="text-base font-bold text-white truncate">
+                                                    {tournament.name}
+                                                </h3>
+                                                <p className="font-mono text-[11px] text-slate-500 mt-0.5">
+                                                    {new Date(tournament.date).toLocaleDateString(
+                                                        'en-US',
+                                                        {
+                                                            month: 'long',
+                                                            day: 'numeric',
+                                                            year: 'numeric',
+                                                        }
+                                                    )}
+                                                </p>
+                                            </div>
+                                        </div>
 
-                            <div className="pt-4 flex justify-end gap-3">
-                                <button type="button" onClick={() => setShowLeagueModal(false)} className="px-5 py-2 text-slate-400 font-black uppercase tracking-widest text-[10px]">Cancel</button>
-                                <button type="submit" disabled={submitting} className="bg-emerald-500 hover:bg-emerald-400 text-background-dark px-6 py-2 rounded-lg text-xs font-black uppercase tracking-widest shadow-lg shadow-emerald-500/20">
-                                    {submitting ? 'Creating...' : 'Create League'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+                                        <div className="flex items-center gap-3 shrink-0">
+                                            <span className="px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/20 font-mono text-[11px] text-primary tabular-nums">
+                                                {tournament.league_results?.length || 0} players
+                                            </span>
+                                            {isAuthorized && (
+                                                <div className="flex items-center gap-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            openEditModal(tournament)
+                                                        }}
+                                                        title="Edit tournament"
+                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                                                    >
+                                                        <Pencil className="w-3.5 h-3.5" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation()
+                                                            deleteTournament(tournament.id)
+                                                        }}
+                                                        title="Delete tournament"
+                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <AnimatePresence initial={false}>
+                                        {isOpen && (
+                                            <motion.div
+                                                initial={{ height: 0, opacity: 0 }}
+                                                animate={{ height: 'auto', opacity: 1 }}
+                                                exit={{ height: 0, opacity: 0 }}
+                                                transition={{ duration: 0.22, ease: EASE_OUT }}
+                                                className="overflow-hidden border-t border-white/[0.06] bg-black/25"
+                                            >
+                                                <div className="overflow-x-auto">
+                                                    <table className="w-full text-left text-xs border-collapse">
+                                                        <thead>
+                                                            <tr className="text-slate-500 font-mono uppercase text-[10px] border-b border-white/[0.05]">
+                                                                <th className="px-5 py-3 font-medium">
+                                                                    Player
+                                                                </th>
+                                                                <th className="px-5 py-3 font-medium">
+                                                                    Placement
+                                                                </th>
+                                                                <th className="px-5 py-3 font-medium">
+                                                                    Archetype
+                                                                </th>
+                                                                <th className="px-5 py-3 text-right font-medium">
+                                                                    Points
+                                                                </th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-white/[0.04]">
+                                                            {[...(tournament.league_results || [])]
+                                                                .sort((a, b) => b.points - a.points)
+                                                                .map((res) => (
+                                                                    <tr
+                                                                        key={res.id}
+                                                                        className="hover:bg-white/[0.025]"
+                                                                    >
+                                                                        <td className="px-5 py-3">
+                                                                            <div
+                                                                                onClick={() =>
+                                                                                    isAuthorized &&
+                                                                                    openPlayerConfigModal(
+                                                                                        res.player_name
+                                                                                    )
+                                                                                }
+                                                                                className={`flex items-center gap-2.5 ${
+                                                                                    isAuthorized
+                                                                                        ? 'cursor-pointer hover:text-primary'
+                                                                                        : ''
+                                                                                }`}
+                                                                            >
+                                                                                <PlayerCardAvatar
+                                                                                    names={getPlayerCards(
+                                                                                        res.player_name
+                                                                                    )}
+                                                                                    metadata={
+                                                                                        cardMetadata
+                                                                                    }
+                                                                                    size="size-6"
+                                                                                />
+                                                                                <span className="font-medium text-slate-200">
+                                                                                    {res.player_name}
+                                                                                </span>
+                                                                            </div>
+                                                                        </td>
+                                                                        <td className="px-5 py-3 font-mono text-slate-400">
+                                                                            {res.placement}
+                                                                        </td>
+                                                                        <td className="px-5 py-3">
+                                                                            {res.archetype ? (
+                                                                                <span className="text-primary font-medium">
+                                                                                    {res.archetype}
+                                                                                </span>
+                                                                            ) : (
+                                                                                <span className="text-slate-600">
+                                                                                    —
+                                                                                </span>
+                                                                            )}
+                                                                        </td>
+                                                                        <td className="px-5 py-3 text-right font-mono font-semibold text-white tabular-nums">
+                                                                            {res.points} PTS
+                                                                        </td>
+                                                                    </tr>
+                                                                ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                            )
+                        })
+                    ) : (
+                        <div className="surface-panel rounded-2xl py-16 text-center font-mono text-xs text-slate-500">
+                            No tournament history recorded in this league yet.
+                        </div>
+                    )}
                 </div>
             )}
 
-            {/* Modal for adding tournament results */}
-            {showModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/95 backdrop-blur-md overflow-y-auto">
-                    <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl my-auto">
-                        <div className="p-6 border-b border-white/10 flex justify-between items-center bg-black/20">
-                            <div>
-                                <h2 className="text-xl font-black uppercase text-white tracking-widest italic">{editingTournamentId ? 'Edit Tournament' : 'Register Tournament'}</h2>
-                                <p className="text-[9px] text-slate-500 font-black uppercase tracking-[0.2em] mt-1">Automatic League & Meta Integration</p>
-                            </div>
-                            <button onClick={() => { setShowModal(false); setEditingTournamentId(null); }} className="text-slate-400 hover:text-white transition-colors">
-                                <span className="material-icons">close</span>
-                            </button>
-                        </div>
+            <datalist id="player-list">
+                {savedPlayers.map((name) => (
+                    <option key={name} value={name} />
+                ))}
+            </datalist>
+            <datalist id="deck-list">
+                {savedDecks.map((name) => (
+                    <option key={name} value={name} />
+                ))}
+            </datalist>
 
-                        <form onSubmit={submitTournament} className="p-6 space-y-6">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">League</label>
-                                    <select 
-                                        value={selectedLeagueId} 
-                                        onChange={(e) => setSelectedLeagueId(e.target.value)}
-                                        className="w-full bg-slate-800 border border-white/5 rounded-lg px-4 py-2.5 text-white focus:border-emerald-500/50 outline-none transition-colors"
+            {/* MODAL 1: CREATE LEAGUE */}
+            <AnimatePresence>
+                {isAuthorized && showLeagueModal && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+                            onClick={() => setShowLeagueModal(false)}
+                        />
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.2, ease: EASE_OUT }}
+                            className="surface-panel-gold rounded-2xl w-full max-w-lg overflow-hidden relative z-10"
+                        >
+                            <div className="px-6 py-4 border-b border-white/[0.07] flex justify-between items-center">
+                                <h2 className="text-base font-bold text-white">Create League</h2>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowLeagueModal(false)}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                            <form onSubmit={createLeague} className="p-6 space-y-5">
+                                <div className="space-y-1.5">
+                                    <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                        League Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={newLeagueName}
+                                        onChange={(e) => setNewLeagueName(e.target.value)}
+                                        placeholder="e.g. Summer Season 2026"
+                                        className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-3.5">
+                                    {[
+                                        {
+                                            label: 'Participation Pts',
+                                            val: pointsParticipation,
+                                            set: setPointsParticipation,
+                                        },
+                                        { label: '1st Place Pts', val: points1st, set: setPoints1st },
+                                        { label: '2nd Place Pts', val: points2nd, set: setPoints2nd },
+                                        {
+                                            label: '3rd / 4th Pts',
+                                            val: points3rd,
+                                            set: setPoints3rd,
+                                        },
+                                    ].map((field) => (
+                                        <div key={field.label} className="space-y-1.5">
+                                            <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                                {field.label}
+                                            </label>
+                                            <input
+                                                type="number"
+                                                required
+                                                step="0.01"
+                                                value={field.val}
+                                                onChange={(e) =>
+                                                    field.set(parseFloat(e.target.value) || 0)
+                                                }
+                                                className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2 text-sm font-mono text-white outline-none"
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="pt-3 border-t border-white/[0.07] flex justify-end gap-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowLeagueModal(false)}
+                                        className="px-4 py-2 rounded-xl border border-white/[0.1] text-xs font-medium text-slate-300 hover:bg-white/[0.05] cursor-pointer"
                                     >
-                                        {leagues.map(l => (
-                                            <option key={l.id} value={l.id}>{l.name}</option>
-                                        ))}
-                                    </select>
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={submitting}
+                                        className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-bright text-background-dark text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                    >
+                                        {submitting ? 'Creating...' : 'Create League'}
+                                    </button>
                                 </div>
-                                <div className="space-y-2 md:col-span-1">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">Event Name</label>
-                                    <input type="text" required value={tournamentName} onChange={e => setTournamentName(e.target.value)} className="w-full bg-slate-800 border border-white/5 rounded-lg px-4 py-2.5 text-white focus:border-emerald-500/50 outline-none transition-colors" placeholder="e.g. OTS Local Championship" />
+                            </form>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+
+            {/* MODAL 2: REGISTER / EDIT TOURNAMENT */}
+            <AnimatePresence>
+                {isAuthorized && showModal && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+                            onClick={() => {
+                                setShowModal(false)
+                                setEditingTournamentId(null)
+                            }}
+                        />
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.22, ease: EASE_OUT }}
+                            className="surface-panel-gold rounded-2xl w-full max-w-4xl overflow-hidden relative z-10"
+                        >
+                            <div className="px-6 py-4 border-b border-white/[0.07] flex justify-between items-center">
+                                <div>
+                                    <h2 className="text-base font-bold text-white">
+                                        {editingTournamentId
+                                            ? 'Edit Tournament'
+                                            : 'Register Tournament'}
+                                    </h2>
+                                    <p className="text-xs text-slate-500 mt-0.5">
+                                        Automatic League & Meta Report integration
+                                    </p>
                                 </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">Date</label>
-                                    <input type="date" required value={tournamentDate} onChange={e => setTournamentDate(e.target.value)} className="w-full bg-slate-800 border border-white/5 rounded-lg px-4 py-2.5 text-white focus:border-emerald-500/50 outline-none transition-colors [color-scheme:dark]" />
-                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowModal(false)
+                                        setEditingTournamentId(null)
+                                    }}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
                             </div>
 
-                            <div className="space-y-4">
-                                <div className="flex justify-between items-center border-b border-white/5 pb-2">
-                                    <label className="text-[10px] font-black uppercase text-slate-500 tracking-widest">Participants & Top Decks</label>
-                                    <button type="button" onClick={addParticipantRow} className="text-[10px] font-black border border-emerald-500/50 text-emerald-400 uppercase tracking-widest px-3 py-1 rounded bg-emerald-500/10 hover:bg-emerald-500/30 transition-colors">+ Add Position</button>
+                            <form
+                                onSubmit={submitTournament}
+                                className="p-6 space-y-5 max-h-[80vh] overflow-y-auto custom-scrollbar"
+                            >
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div className="space-y-1.5">
+                                        <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                            League
+                                        </label>
+                                        <select
+                                            value={selectedLeagueId}
+                                            onChange={(e) => setSelectedLeagueId(e.target.value)}
+                                            className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                                        >
+                                            {leagues.map((l) => (
+                                                <option
+                                                    key={l.id}
+                                                    value={l.id}
+                                                    className="bg-[#12121a]"
+                                                >
+                                                    {l.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                            Event Name
+                                        </label>
+                                        <input
+                                            type="text"
+                                            required
+                                            value={tournamentName}
+                                            onChange={(e) => setTournamentName(e.target.value)}
+                                            placeholder="e.g. OTS Local Championship"
+                                            className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                            Date
+                                        </label>
+                                        <input
+                                            type="date"
+                                            required
+                                            value={tournamentDate}
+                                            onChange={(e) => setTournamentDate(e.target.value)}
+                                            className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none [color-scheme:dark]"
+                                        />
+                                    </div>
                                 </div>
 
-                                <div className="max-h-[400px] overflow-y-auto space-y-2 custom-scrollbar pr-2">
-                                    {participants.map((p, index) => (
-                                        <div key={index} className="flex flex-wrap md:flex-nowrap gap-2 items-center bg-slate-800/50 p-3 rounded-lg border border-white/5 group relative">
-                                            <span className="hidden md:block text-slate-500 font-bold opacity-30 w-6 text-center text-xs">{index + 1}</span>
+                                <div className="space-y-3">
+                                    <div className="flex justify-between items-center">
+                                        <span className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                            Participants & Placements
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={addParticipantRow}
+                                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary/12 hover:bg-primary/20 text-primary border border-primary/25 text-xs font-medium cursor-pointer"
+                                        >
+                                            <Plus className="w-3.5 h-3.5" />
+                                            Add Row
+                                        </button>
+                                    </div>
 
-                                            <div className="flex-1 min-w-[140px]">
+                                    <div className="max-h-[360px] overflow-y-auto space-y-2 custom-scrollbar pr-1">
+                                        {participants.map((p, index) => (
+                                            <div
+                                                key={index}
+                                                className="flex flex-wrap md:flex-nowrap gap-2 items-center bg-black/30 p-2.5 rounded-xl border border-white/[0.06]"
+                                            >
+                                                <span className="hidden md:block font-mono text-[11px] text-slate-600 w-5 text-center">
+                                                    {index + 1}
+                                                </span>
                                                 <input
                                                     type="text"
                                                     placeholder="Player Name"
                                                     list="player-list"
                                                     value={p.playerName}
-                                                    onChange={e => handleParticipantChange(index, 'playerName', e.target.value)}
-                                                    className="w-full bg-slate-900 border border-white/5 rounded-md px-3 py-2 text-white text-sm focus:border-emerald-500/50 outline-none"
+                                                    onChange={(e) =>
+                                                        handleParticipantChange(
+                                                            index,
+                                                            'playerName',
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                    className="flex-1 min-w-[130px] bg-black/40 border border-white/[0.08] focus:border-primary/60 rounded-lg px-3 py-2 text-xs text-white outline-none"
                                                 />
-                                            </div>
-
-                                            <div className="w-32">
-                                                <select value={p.placement} onChange={e => handleParticipantChange(index, 'placement', e.target.value)} className="w-full bg-slate-900 border border-white/5 rounded-md px-3 py-2 text-white text-[11px] font-black uppercase outfit focus:border-emerald-500/50 outline-none">
-                                                    <option value="1st">1st Place</option>
-                                                    <option value="2nd">2nd Place</option>
-                                                    <option value="3rd">3rd Place</option>
-                                                    <option value="4th">4th Place</option>
-                                                    <option value="Top 8">Top 8</option>
-                                                    <option value="Top 16">Top 16</option>
-                                                    <option value="Participant">Participant</option>
+                                                <select
+                                                    value={p.placement}
+                                                    onChange={(e) =>
+                                                        handleParticipantChange(
+                                                            index,
+                                                            'placement',
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                    className="w-28 bg-black/40 border border-white/[0.08] focus:border-primary/60 rounded-lg px-2.5 py-2 text-xs text-white outline-none"
+                                                >
+                                                    <option className="bg-[#12121a]" value="1st">
+                                                        1st Place
+                                                    </option>
+                                                    <option className="bg-[#12121a]" value="2nd">
+                                                        2nd Place
+                                                    </option>
+                                                    <option className="bg-[#12121a]" value="3rd">
+                                                        3rd Place
+                                                    </option>
+                                                    <option className="bg-[#12121a]" value="4th">
+                                                        4th Place
+                                                    </option>
+                                                    <option className="bg-[#12121a]" value="Top 8">
+                                                        Top 8
+                                                    </option>
+                                                    <option className="bg-[#12121a]" value="Top 16">
+                                                        Top 16
+                                                    </option>
+                                                    <option
+                                                        className="bg-[#12121a]"
+                                                        value="Participant"
+                                                    >
+                                                        Participant
+                                                    </option>
                                                 </select>
-                                            </div>
-
-                                            <div className="flex-1 min-w-[140px]">
                                                 <input
                                                     type="text"
-                                                    placeholder="Deck / Archetype (Optional)"
+                                                    placeholder="Archetype (optional)"
                                                     list="deck-list"
                                                     value={p.archetype}
-                                                    onChange={e => handleParticipantChange(index, 'archetype', e.target.value)}
-                                                    className="w-full bg-slate-900 border border-white/5 rounded-md px-3 py-2 text-white text-sm focus:border-emerald-500/50 outline-none"
+                                                    onChange={(e) =>
+                                                        handleParticipantChange(
+                                                            index,
+                                                            'archetype',
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                    className="flex-1 min-w-[130px] bg-black/40 border border-white/[0.08] focus:border-primary/60 rounded-lg px-3 py-2 text-xs text-white outline-none"
                                                 />
-                                            </div>
-
-                                            <div className="w-16">
                                                 <input
                                                     type="number"
                                                     placeholder="Pts"
                                                     step="0.01"
                                                     value={p.points}
-                                                    onChange={e => handleParticipantChange(index, 'points', parseFloat(e.target.value) || 0)}
-                                                    className="w-full bg-slate-900 border border-white/5 rounded-md px-2 py-2 text-white text-center text-xs font-black focus:border-emerald-500/50 outline-none"
+                                                    onChange={(e) =>
+                                                        handleParticipantChange(
+                                                            index,
+                                                            'points',
+                                                            parseFloat(e.target.value) || 0
+                                                        )
+                                                    }
+                                                    className="w-16 bg-black/40 border border-white/[0.08] focus:border-primary/60 rounded-lg px-2 py-2 text-xs font-mono text-center text-white outline-none"
                                                 />
-                                            </div>
 
-                                            <div className="flex items-center gap-4">
-                                                {/* No Points Toggle */}
-                                                <div className="flex items-center gap-2 px-3 py-2 rounded-md border border-white/5">
+                                                <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/[0.07] text-[10px] font-mono text-slate-400 cursor-pointer whitespace-nowrap">
                                                     <input
                                                         type="checkbox"
-                                                        id={`no-points-${index}`}
                                                         checked={p.noPoints}
-                                                        onChange={e => handleParticipantChange(index, 'noPoints', e.target.checked)}
-                                                        className="size-3 rounded border-white/20 bg-slate-900 text-red-500 focus:ring-red-500"
+                                                        onChange={(e) =>
+                                                            handleParticipantChange(
+                                                                index,
+                                                                'noPoints',
+                                                                e.target.checked
+                                                            )
+                                                        }
+                                                        className="accent-primary"
                                                     />
-                                                    <label htmlFor={`no-points-${index}`} className="text-[9px] font-black text-slate-500 uppercase tracking-widest cursor-pointer whitespace-nowrap">No Points</label>
-                                                </div>
+                                                    No Pts
+                                                </label>
 
-                                                {/* Report to Meta Toggle (only for Tops) */}
-                                                {['1st', '2nd', '3rd', '4th', 'Winner', 'Finalist'].includes(p.placement) && (
-                                                    <div className="flex items-center gap-2 bg-blue-primary/10 px-3 py-2 rounded-md border border-blue-primary/20">
+                                                {[
+                                                    '1st',
+                                                    '2nd',
+                                                    '3rd',
+                                                    '4th',
+                                                    'Winner',
+                                                    'Finalist',
+                                                ].includes(p.placement) && (
+                                                    <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-primary/10 border border-primary/25 text-[10px] font-mono text-primary cursor-pointer whitespace-nowrap">
                                                         <input
                                                             type="checkbox"
-                                                            id={`meta-${index}`}
                                                             checked={p.showInMeta}
-                                                            onChange={e => handleParticipantChange(index, 'showInMeta', e.target.checked)}
-                                                            className="size-3 rounded border-white/20 bg-slate-900 text-blue-primary focus:ring-blue-primary active:ring-blue-primary"
+                                                            onChange={(e) =>
+                                                                handleParticipantChange(
+                                                                    index,
+                                                                    'showInMeta',
+                                                                    e.target.checked
+                                                                )
+                                                            }
+                                                            className="accent-primary"
                                                         />
-                                                        <label htmlFor={`meta-${index}`} className="text-[9px] font-black text-blue-primary uppercase tracking-widest cursor-pointer whitespace-nowrap">Report Meta</label>
-                                                    </div>
+                                                        Meta
+                                                    </label>
                                                 )}
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeParticipant(index)}
+                                                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
                                             </div>
-
-                                            <button type="button" onClick={() => removeParticipant(index)} className="p-2 text-slate-500 hover:text-red-400 transition-colors">
-                                                <span className="material-icons text-sm">delete</span>
-                                            </button>
-                                        </div>
-                                    ))}
+                                        ))}
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div className="pt-4 border-t border-white/10 flex justify-end gap-3 items-center">
-                                <p className="text-[10px] text-slate-500 font-bold italic mr-auto">Check "No Points" to exclude player from league rewards.</p>
-                                <button type="button" onClick={() => { setShowModal(false); setEditingTournamentId(null); }} className="px-5 py-2 rounded-lg text-sm font-black uppercase tracking-widest text-slate-400 hover:text-white transition-colors">Cancel</button>
-                                <button type="submit" disabled={submitting} className="bg-emerald-500 hover:bg-emerald-400 text-background-dark px-6 py-2 rounded-lg text-sm font-black uppercase tracking-widest shadow-lg shadow-emerald-500/20 disabled:opacity-50">
-                                    {submitting ? 'Saving...' : 'Sync Tournament'}
+                                <div className="pt-4 border-t border-white/[0.07] flex flex-wrap justify-between items-center gap-3">
+                                    <p className="text-[11px] text-slate-500">
+                                        Check "No Pts" to record attendance without league points.
+                                    </p>
+                                    <div className="flex gap-2.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setShowModal(false)
+                                                setEditingTournamentId(null)
+                                            }}
+                                            className="px-4 py-2 rounded-xl border border-white/[0.1] text-xs font-medium text-slate-300 hover:bg-white/[0.05] cursor-pointer"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={submitting}
+                                            className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-bright text-background-dark text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                        >
+                                            {submitting ? 'Saving...' : 'Sync Tournament'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
+
+            {/* MODAL 3: ADD PLAYER */}
+            <AnimatePresence>
+                {isAuthorized && showAddPlayerModal && (
+                    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+                            onClick={() => setShowAddPlayerModal(false)}
+                        />
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.2, ease: EASE_OUT }}
+                            className="surface-panel-gold rounded-2xl w-full max-w-md overflow-hidden relative z-10"
+                        >
+                            <div className="px-6 py-4 border-b border-white/[0.07] flex justify-between items-center">
+                                <h2 className="text-base font-bold text-white">Register Player</h2>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAddPlayerModal(false)}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
                                 </button>
                             </div>
-                        </form>
+                            <form onSubmit={handleAddPlayer} className="p-6 space-y-5">
+                                <div className="space-y-1.5">
+                                    <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                        Player Name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        required
+                                        autoFocus
+                                        value={newPlayerName}
+                                        onChange={(e) => setNewPlayerName(e.target.value)}
+                                        placeholder="e.g. Seto Kaiba"
+                                        className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"
+                                    />
+                                </div>
+                                <div className="flex justify-end gap-2.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAddPlayerModal(false)}
+                                        className="px-4 py-2 rounded-xl border border-white/[0.1] text-xs font-medium text-slate-300 hover:bg-white/[0.05] cursor-pointer"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        disabled={addPlayerSubmitting}
+                                        className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-bright text-background-dark text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                    >
+                                        {addPlayerSubmitting ? 'Registering...' : 'Add Player'}
+                                    </button>
+                                </div>
+                            </form>
+                        </motion.div>
                     </div>
-                </div>
-            )}
+                )}
+            </AnimatePresence>
 
-            <datalist id="player-list">
-                {savedPlayers.map((name: string) => <option key={name} value={name} />)}
-            </datalist>
-            <datalist id="deck-list">
-                {savedDecks.map(name => <option key={name} value={name} />)}
-            </datalist>
-
-            {showAddPlayerModal && (
-                <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/95 backdrop-blur-md">
-                    <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-                        <div className="p-6 border-b border-white/10 flex justify-between items-center bg-black/20">
-                            <h2 className="text-xl font-black uppercase text-white tracking-widest italic">Registrar Nuevo Jugador</h2>
-                            <button onClick={() => setShowAddPlayerModal(false)} className="text-slate-400 hover:text-white transition-colors">
-                                <span className="material-icons">close</span>
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleAddPlayer} className="p-6 space-y-6">
-                            <div className="space-y-4 text-center py-4">
-                                <div className="size-20 bg-sky-500/10 rounded-full flex items-center justify-center border border-sky-500/30 mx-auto">
-                                    <span className="material-icons text-sky-500 text-3xl">person_add</span>
-                                </div>
-                                <div>
-                                    <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Añadir miembro a la comunidad</p>
-                                </div>
-                            </div>
-
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Nombre del Jugador</label>
-                                <input 
-                                    type="text" 
-                                    required 
-                                    autoFocus
-                                    value={newPlayerName} 
-                                    onChange={e => setNewPlayerName(e.target.value)} 
-                                    className="w-full bg-slate-800 border border-white/5 rounded-lg px-4 py-3 text-white focus:border-sky-500/50 outline-none transition-colors font-bold" 
-                                    placeholder="e.g. Seto Kaiba" 
-                                />
-                            </div>
-
-                            <div className="pt-4 flex flex-col gap-3">
-                                <button type="submit" disabled={addPlayerSubmitting} className="w-full bg-sky-500 hover:bg-sky-400 text-background-dark py-4 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-sky-500/20 transition-all">
-                                    {addPlayerSubmitting ? 'Registrando...' : 'Agregar Jugador'}
+            {/* MODAL 4: PLAYER AVATAR CONFIG */}
+            <AnimatePresence>
+                {isAuthorized && showPlayerConfigModal && (
+                    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="absolute inset-0 bg-black/80 backdrop-blur-md"
+                            onClick={() => setShowPlayerConfigModal(false)}
+                        />
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.2, ease: EASE_OUT }}
+                            className="surface-panel-gold rounded-2xl w-full max-w-md overflow-hidden relative z-10"
+                        >
+                            <div className="px-6 py-4 border-b border-white/[0.07] flex justify-between items-center">
+                                <h2 className="text-base font-bold text-white">Player Avatar</h2>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPlayerConfigModal(false)}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                                >
+                                    <X className="w-4 h-4" />
                                 </button>
-                                <button type="button" onClick={() => setShowAddPlayerModal(false)} className="w-full py-2 text-slate-500 font-black uppercase tracking-widest text-[9px] hover:text-white transition-colors">Cancelar</button>
                             </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {showPlayerConfigModal && (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-background-dark/95 backdrop-blur-md" onClick={() => setShowPlayerConfigModal(false)} />
-                    <div className="glass w-full max-w-md rounded-2xl overflow-hidden relative z-10 border border-emerald-500/30 shadow-[0_0_50px_rgba(16,185,129,0.1)]">
-                        <div className="p-6 border-b border-white/5 flex justify-between items-center bg-emerald-500/5">
-                            <h2 className="text-xl font-black text-white italic uppercase tracking-tighter">Player Configuration</h2>
-                            <button onClick={() => setShowPlayerConfigModal(false)}>
-                                <span className="material-symbols-outlined text-slate-400 hover:text-white transition-colors">close</span>
-                            </button>
-                        </div>
-                        <div className="p-8 space-y-6">
-                            <div className="space-y-4 text-center">
-                                <div className="flex justify-center gap-4">
-                                    {playerCardNames.split(',').map(s => s.trim()).filter(s => s !== '').slice(0, 2).map((cardName, idx) => (
-                                        <div key={idx} className="relative group/card">
-                                            <div className="size-20 rounded-2xl bg-slate-800 border-2 border-emerald-500/40 overflow-hidden shadow-lg shadow-emerald-500/10 relative">
-                                                <img
-                                                    src={cardMetadata[cardName.trim().toLowerCase()]?.id
-                                                        ? `https://images.ygoprodeck.com/images/cards_cropped/${cardMetadata[cardName.trim().toLowerCase()].id}.jpg`
-                                                        : undefined}
-                                                    className="w-full h-full object-cover"
-                                                    alt={cardName}
-                                                    onError={(e) => {
-                                                        const target = e.target as HTMLImageElement;
-                                                        target.style.display = 'none';
-                                                    }}
-                                                />
+                            <div className="p-6 space-y-5">
+                                <div className="text-center space-y-3">
+                                    <div className="flex justify-center gap-3">
+                                        {playerCardNames
+                                            .split(',')
+                                            .map((s) => s.trim())
+                                            .filter((s) => s !== '')
+                                            .slice(0, 2)
+                                            .map((cardName, idx) => (
+                                                <div key={idx} className="relative">
+                                                    <div className="size-18 rounded-xl bg-black/40 border border-primary/40 overflow-hidden">
+                                                        {cardMetadata[cardName.toLowerCase()]?.id && (
+                                                            <img
+                                                                src={`https://images.ygoprodeck.com/images/cards_cropped/${cardMetadata[cardName.toLowerCase()].id}.jpg`}
+                                                                className="w-full h-full object-cover"
+                                                                alt={cardName}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                    <span className="absolute -bottom-1.5 -right-1.5 bg-primary text-background-dark size-5 rounded-full flex items-center justify-center font-mono text-[10px] font-bold">
+                                                        {idx + 1}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        {playerCardNames
+                                            .split(',')
+                                            .map((s) => s.trim())
+                                            .filter((s) => s !== '').length === 0 && (
+                                            <div className="size-18 rounded-xl bg-white/[0.03] flex items-center justify-center border border-dashed border-white/15">
+                                                <User className="w-6 h-6 text-slate-500" />
                                             </div>
-                                            <div className="absolute -bottom-2 -right-2 bg-emerald-500 text-background-dark size-6 rounded-full flex items-center justify-center text-[10px] font-black shadow-lg">
-                                                {idx + 1}
-                                            </div>
-                                        </div>
-                                    ))}
-                                    {playerCardNames.split(',').map(s => s.trim()).filter(s => s !== '').length === 0 && (
-                                        <div className="size-20 rounded-2xl bg-emerald-500/5 flex items-center justify-center border-2 border-dashed border-emerald-500/20">
-                                            <span className="material-symbols-outlined text-emerald-500/30 text-3xl">person</span>
-                                        </div>
-                                    )}
+                                        )}
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-bold text-white">
+                                            {activeConfigPlayer}
+                                        </h3>
+                                        <p className="text-xs text-slate-500 mt-0.5">
+                                            Assign up to 2 signature cards
+                                        </p>
+                                    </div>
                                 </div>
-                                <div>
-                                    <h3 className="text-sm font-black text-white uppercase tracking-widest">{activeConfigPlayer}</h3>
-                                    <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">Assign signature cards to this player</p>
+
+                                <div className="space-y-1.5">
+                                    <label className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                        Card Names (comma separated)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={playerCardNames}
+                                        onChange={(e) => setPlayerCardNames(e.target.value)}
+                                        placeholder="e.g. Blue-Eyes White Dragon, Dark Magician"
+                                        className="w-full bg-black/40 border border-white/[0.1] focus:border-primary/60 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none"
+                                    />
                                 </div>
-                            </div>
 
-                            <div className="space-y-2 relative">
-                                <label className="text-[9px] font-black uppercase text-slate-500 tracking-widest">Card Names (Separate by comma)</label>
-                                <input
-                                    type="text"
-                                    value={playerCardNames}
-                                    onChange={(e) => setPlayerCardNames(e.target.value)}
-                                    placeholder="e.g. Blue-Eyes White Dragon, Dark Magician"
-                                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-xs text-white outline-none focus:border-emerald-500 transition-all font-bold"
-                                />
-                                <p className="text-[9px] text-slate-600 italic">Assign representative cards for the player avatar.</p>
+                                <button
+                                    type="button"
+                                    onClick={savePlayerConfig}
+                                    className="w-full py-3 rounded-xl bg-primary hover:bg-primary-bright text-background-dark text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                    Save Player Avatar
+                                </button>
                             </div>
-
-                            <button
-                                onClick={savePlayerConfig}
-                                className="w-full py-4 bg-emerald-500 rounded-xl text-[10px] font-black uppercase tracking-widest text-background-dark shadow-xl shadow-emerald-500/10 hover:bg-emerald-400 transition-all active:scale-95"
-                            >
-                                Save Player config
-                            </button>
-                        </div>
+                        </motion.div>
                     </div>
-                </div>
-            )}
+                )}
+            </AnimatePresence>
         </main>
     )
 }

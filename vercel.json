@@ -2,6 +2,23 @@
     "buildCommand": "npm install && npm run build",
     "outputDirectory": "frontend/dist",
     "framework": null,
+    "headers": [
+        {
+            "source": "/(.*)",
+            "headers": [
+                { "key": "X-Content-Type-Options", "value": "nosniff" },
+                { "key": "X-Frame-Options", "value": "DENY" },
+                { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+            ]
+        },
+        {
+            "source": "/api/(.*)",
+            "headers": [
+                { "key": "Cache-Control", "value": "no-store, no-cache, must-revalidate, private" },
+                { "key": "Pragma", "value": "no-cache" }
+            ]
+        }
+    ],
     "rewrites": [
         {
             "source": "/api/(.*)",

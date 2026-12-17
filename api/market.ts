@@ -1,9 +1,13 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { supabase, getSupabase } from './_lib/supabase';
+import { supabase } from './_lib/supabase';
+import { getOptionalUser, requireAuth, setSecurityHeaders } from './_lib/auth';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-    // GET: List market items (from list-market.ts)
+    setSecurityHeaders(res);
+
+    // GET: List market items (never expose other users' UUIDs; compute isOwner from verified JWT)
     if (req.method === 'GET') {
+        const viewer = await getOptionalUser(req);
         const { type } = req.query;
         // 1. Fetch listings
         const query = supabase
@@ -18,7 +22,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const { data: listings, error } = await query;
         if (error) {
             console.error('Supabase Market Fetch Error (Listings):', error);
-            return res.status(500).json({ error: error.message, details: error });
+            return res.status(500).json({ error: 'Failed to load marketplace listings' });
         }
 
         if (!listings || listings.length === 0) {
@@ -48,9 +52,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // 3. Map and merge
         const mappedListings = listings.map(item => {
             const profile = profilesMap[item.user_id];
+            const isOwner = Boolean(viewer && item.user_id && viewer.id === item.user_id);
             return {
                 id: item.id,
-                userId: item.user_id,
+                ...(isOwner ? { userId: item.user_id } : {}),
+                isOwner,
                 type: item.type,
                 cardName: item.card_name,
                 price: item.price,
@@ -70,13 +76,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json(mappedListings);
     }
 
-    // POST: Save market item (from save-market-item.ts)
+    // POST: Save market item (authenticated user only; user_id comes strictly from verified JWT)
     if (req.method === 'POST') {
-        const { type, card_name, price, condition, rarity, location, image_url, images, description, user_id } = req.body;
+        const auth = await requireAuth(req, res);
+        if (!auth) return;
+
+        const { type, card_name, price, condition, rarity, location, image_url, images, description } = req.body;
 
         // Validation: For 'sell', price is required. For 'buy', price is optional (can be 0 or null).
-        if (!card_name || !type || !user_id) {
-            return res.status(400).json({ error: 'Missing required fields' });
+        if (!card_name || !type || (type !== 'buy' && type !== 'sell')) {
+            return res.status(400).json({ error: 'Missing or invalid required fields' });
         }
 
         // Ensure images is an array
@@ -84,8 +93,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         // Main image for backward compatibility
         const mainImage = image_url || (imagesArray.length > 0 ? imagesArray[0] : null);
 
-        const supabaseClient = getSupabase(req);
-        const { data, error } = await supabaseClient
+        const { data, error } = await auth.supabaseClient
             .from('market_listings')
             .insert({
                 type,
@@ -93,11 +101,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
                 price: parseFloat(price) || 0,
                 condition,
                 rarity,
-                location,
+                location: location || '',
                 image_url: mainImage,
                 images: imagesArray,
                 description,
-                user_id
+                user_id: auth.user.id
             })
             .select()
             .single();
@@ -106,24 +114,94 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(201).json(data);
     }
 
-    // DELETE: Remove market item (from delete-market-item.ts)
-    if (req.method === 'DELETE') {
-        const { id, user_id } = req.query;
-        if (!id || !user_id) {
-            return res.status(400).json({ error: 'Missing required parameters (id, user_id)' });
+    // PUT / PATCH: Update market item (creator only)
+    if (req.method === 'PUT' || req.method === 'PATCH') {
+        const auth = await requireAuth(req, res);
+        if (!auth) return;
+
+        const rawId = req.body?.id ?? req.query?.id;
+        const id = Array.isArray(rawId) ? rawId[0] : rawId;
+        if (!id) {
+            return res.status(400).json({ error: 'Missing required parameter (id)' });
         }
 
-        const supabaseClient = getSupabase(req);
-        const { data, error } = await supabaseClient
+        const { data: existing, error: fetchError } = await auth.supabaseClient
+            .from('market_listings')
+            .select('id, user_id')
+            .eq('id', id)
+            .maybeSingle();
+
+        if (fetchError) return res.status(500).json({ error: fetchError.message });
+        if (!existing) {
+            return res.status(404).json({ error: 'Listing not found' });
+        }
+        if (existing.user_id !== auth.user.id) {
+            return res.status(403).json({ error: 'Forbidden: Only the post creator can edit this listing' });
+        }
+
+        const { card_name, price, condition, rarity, location, image_url, images, description } = req.body || {};
+        const updatePayload: Record<string, any> = {};
+        if (card_name !== undefined) updatePayload.card_name = card_name;
+        if (price !== undefined) updatePayload.price = parseFloat(price) || 0;
+        if (condition !== undefined) updatePayload.condition = condition;
+        if (rarity !== undefined) updatePayload.rarity = rarity;
+        if (location !== undefined) updatePayload.location = location;
+        if (description !== undefined) updatePayload.description = description;
+        if (images !== undefined) {
+            const imagesArray = Array.isArray(images) ? images : [];
+            updatePayload.images = imagesArray;
+            updatePayload.image_url = image_url ?? (imagesArray.length > 0 ? imagesArray[0] : null);
+        } else if (image_url !== undefined) {
+            updatePayload.image_url = image_url;
+        }
+
+        const { data, error } = await auth.supabaseClient
+            .from('market_listings')
+            .update(updatePayload)
+            .eq('id', id)
+            .eq('user_id', auth.user.id)
+            .select()
+            .single();
+
+        if (error) return res.status(500).json({ error: error.message });
+        return res.status(200).json(data);
+    }
+
+    // DELETE: Remove market item (creator only; ignores any client-supplied user_id)
+    if (req.method === 'DELETE') {
+        const auth = await requireAuth(req, res);
+        if (!auth) return;
+
+        const rawId = req.query.id;
+        const id = Array.isArray(rawId) ? rawId[0] : rawId;
+        if (!id) {
+            return res.status(400).json({ error: 'Missing required parameter (id)' });
+        }
+
+        const { data: existing, error: fetchError } = await auth.supabaseClient
+            .from('market_listings')
+            .select('id, user_id')
+            .eq('id', id)
+            .maybeSingle();
+
+        if (fetchError) return res.status(500).json({ error: fetchError.message });
+        if (!existing) {
+            return res.status(404).json({ error: 'Listing not found' });
+        }
+        if (existing.user_id !== auth.user.id) {
+            return res.status(403).json({ error: 'Forbidden: Only the post creator can delete this listing' });
+        }
+
+        const { data, error } = await auth.supabaseClient
             .from('market_listings')
             .delete()
             .eq('id', id)
-            .eq('user_id', user_id)
+            .eq('user_id', auth.user.id)
             .select();
 
         if (error) return res.status(500).json({ error: error.message });
         if (!data || data.length === 0) {
-            return res.status(404).json({ error: 'Listing not found or permission denied' });
+            return res.status(403).json({ error: 'Forbidden: Permission denied' });
         }
         return res.status(200).json({ message: 'Listing deleted successfully' });
     }

@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { supabase, getSupabase } from './_lib/supabase';
+import { supabase } from './_lib/supabase';
+import { requireAdmin, setSecurityHeaders } from './_lib/auth';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-    const supabaseClient = getSupabase(req);
-
+    setSecurityHeaders(res);
     if (req.method === 'GET') {
         const { data, error } = await supabase
             .from('players')
@@ -13,13 +13,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json(data);
     }
 
-    if (req.method === 'POST') {
+    if (req.method === 'POST' || req.method === 'PUT') {
+        const auth = await requireAdmin(req, res);
+        if (!auth) return;
+
         const { name, cardNames, card_names } = req.body;
         const names = Array.isArray(cardNames) ? cardNames : (Array.isArray(card_names) ? card_names : []);
 
         if (!name) return res.status(400).json({ error: 'Missing player name' });
 
-        const { data, error } = await supabaseClient
+        const { data, error } = await auth.supabaseClient
             .from('players')
             .upsert({
                 name,

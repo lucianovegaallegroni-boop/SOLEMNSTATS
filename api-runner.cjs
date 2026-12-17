@@ -8,8 +8,37 @@ require('dotenv').config();
 require('dotenv').config({ path: path.join(__dirname, 'frontend', '.env'), override: true });
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+
+const allowedOrigins = new Set([
+    'http://localhost:3011',
+    'http://127.0.0.1:3011',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    ...(process.env.ALLOWED_ORIGIN ? process.env.ALLOWED_ORIGIN.split(',').map((o) => o.trim()) : []),
+]);
+
+app.use(
+    cors({
+        origin: (origin, callback) => {
+            if (!origin || allowedOrigins.has(origin)) {
+                return callback(null, true);
+            }
+            return callback(new Error('Origin not allowed by CORS'));
+        },
+        credentials: true,
+    })
+);
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+});
+app.use(express.json({ limit: '5mb' }));
+
+const SAFE_SEGMENT = /^[a-zA-Z0-9_-]+$/;
 
 // Helper to run a Vercel handler locally
 const runHandler = async (handlerPath, req, res, extraQuery = {}) => {
@@ -53,36 +82,47 @@ const runHandler = async (handlerPath, req, res, extraQuery = {}) => {
         await handler(vercelReq, vercelRes);
     } catch (error) {
         console.error(`Error in handler ${handlerPath}:`, error);
-        res.status(500).json({ error: error.message, stack: error.stack });
+        if (!res.headersSent) {
+            res.status(500).json({ error: 'Internal server error' });
+        }
     }
 };
 
 // Route mapping based on file structure
 app.all('/api/:fn', (req, res) => {
     const { fn } = req.params;
+    if (!SAFE_SEGMENT.test(fn) || fn.startsWith('_')) {
+        return res.status(404).json({ error: 'Not found' });
+    }
     const tsFile = path.join(__dirname, 'api', `${fn}.ts`);
     if (fs.existsSync(tsFile)) {
         runHandler(tsFile, req, res);
     } else {
-        res.status(404).json({ error: `Function ${fn} not found at ${tsFile}` });
+        res.status(404).json({ error: 'Endpoint not found' });
     }
 });
 
 app.all('/api/:sub/:id', (req, res) => {
     // Basic support for dynamic routes like /api/deck/[id]
     const { sub, id } = req.params;
+    if (!SAFE_SEGMENT.test(sub) || sub.startsWith('_')) {
+        return res.status(404).json({ error: 'Not found' });
+    }
 
     // Check for [id].ts patterns
     const dynamicFile = path.join(__dirname, 'api', sub, '[id].ts');
     if (fs.existsSync(dynamicFile)) {
         runHandler(dynamicFile, req, res, { id }); // Pass id via extraQuery
     } else {
-        res.status(404).json({ error: `Function ${sub}/${id} not found` });
+        res.status(404).json({ error: 'Endpoint not found' });
     }
 });
 
 app.all('/api/:sub/:id/:action', (req, res) => {
     const { sub, id, action } = req.params;
+    if (!SAFE_SEGMENT.test(sub) || !SAFE_SEGMENT.test(action) || sub.startsWith('_')) {
+        return res.status(404).json({ error: 'Not found' });
+    }
 
     // Check for api/sub/[id]/action.ts
     // e.g. api/deck/[id]/combos.ts
@@ -92,7 +132,7 @@ app.all('/api/:sub/:id/:action', (req, res) => {
         return runHandler(actionFile, req, res, { id });
     }
 
-    res.status(404).json({ error: `Function ${sub}/${id}/${action} not found` });
+    res.status(404).json({ error: 'Endpoint not found' });
 });
 
 const PORT = process.env.PORT || 3010;

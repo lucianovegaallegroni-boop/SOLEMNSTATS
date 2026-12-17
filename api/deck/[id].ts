@@ -2,33 +2,50 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase } from '../_lib/supabase';
 import { parseDeckList } from '../_lib/parser';
 import { getCardsMetadata, findBestMatch } from '../_lib/card-service';
+import {
+    assertDeckOwner,
+    getOptionalUser,
+    isAdminRole,
+    requireAuth,
+    setSecurityHeaders,
+} from '../_lib/auth';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+    setSecurityHeaders(res);
     const id = parseInt(req.query.id as string);
 
     if (isNaN(id)) {
         return res.status(400).json({ error: 'Invalid deck ID' });
     }
 
-    // Helper to map deck to valid response format
-    const mapDeck = (deck: any) => ({
-        ...deck,
-        createdAt: deck.created_at,
-        totalCards: deck.total_cards,
-        coverImageUrl: deck.cover_image_url,
-        rawList: deck.raw_list,
-        cards: deck.cards ? deck.cards.map((c: any) => ({
-            ...c,
-            deckId: c.deck_id,
-            cardName: c.card_name,
-            cardType: c.card_type,
-            imageUrl: c.image_url,
-            customTags: c.custom_tags,
-        })) : []
-    });
+    // Helper to map deck to valid response format (never leak another user's UUID)
+    const mapDeck = (deck: any, viewerId?: string | null, viewerIsAdmin = false) => {
+        const isOwner = Boolean(
+            viewerId && (deck.user_id ? deck.user_id === viewerId : viewerIsAdmin)
+        );
+        const { user_id: _hiddenUserId, ...safeDeck } = deck;
+        return {
+            ...safeDeck,
+            ...(isOwner ? { user_id: deck.user_id } : {}),
+            isOwner,
+            createdAt: deck.created_at,
+            totalCards: deck.total_cards,
+            coverImageUrl: deck.cover_image_url,
+            rawList: deck.raw_list,
+            cards: deck.cards ? deck.cards.map((c: any) => ({
+                ...c,
+                deckId: c.deck_id,
+                cardName: c.card_name,
+                cardType: c.card_type,
+                imageUrl: c.image_url,
+                customTags: c.custom_tags,
+            })) : []
+        };
+    };
 
-    // GET — retrieve a single deck
+    // GET — retrieve a single deck (shared deck link supported; ownership flag computed server-side)
     if (req.method === 'GET') {
+        const viewer = await getOptionalUser(req);
         const { data: deck, error } = await supabase
             .from('decks')
             .select('*, cards:deck_cards(*)')
@@ -40,28 +57,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(404).json({ error: 'Deck not found' });
         }
 
-        return res.status(200).json(mapDeck(deck));
+        return res.status(200).json(mapDeck(deck, viewer?.id, isAdminRole(viewer)));
     }
 
-    // PUT — update a deck
+    // PUT — update a deck (authenticated owner only)
     if (req.method === 'PUT') {
-        // Check if deck exists
-        const { data: existingDeck, error: fetchError } = await supabase
-            .from('decks')
-            .select('id, name, user_id')
-            .eq('id', id)
-            .single();
+        const auth = await requireAuth(req, res);
+        if (!auth) return;
 
-        if (fetchError || !existingDeck) {
-            return res.status(404).json({ error: 'Deck not found' });
-        }
+        const existingDeck = await assertDeckOwner(auth.supabaseClient, id, auth.user, res);
+        if (!existingDeck) return;
 
-        const { main_list = '', extra_list = '', side_list = '', name, user_id, cover_image_url } = req.body || {};
-
-        // Security Check: If the deck belongs to a user, ensuring the requester is that user
-        if (existingDeck.user_id && existingDeck.user_id !== user_id) {
-            return res.status(403).json({ error: 'You do not have permission to edit this deck.' });
-        }
+        const { main_list = '', extra_list = '', side_list = '', name, cover_image_url } = req.body || {};
 
         if (!main_list && !extra_list && !side_list && !name && !cover_image_url) {
             // If nothing to update, just return current deck
@@ -113,31 +120,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             updatePayload.cover_image_url = cover_image_url;
         }
 
-        const { error: updateError } = await supabase
+        const { error: updateError } = await auth.supabaseClient
             .from('decks')
             .update(updatePayload)
             .eq('id', id);
 
         if (updateError) {
             console.error('Update deck error:', updateError);
-            // Debug logging to file
-            const fs = require('fs');
-            fs.appendFileSync('debug.log', JSON.stringify({
-                timestamp: new Date().toISOString(),
-                payload: updatePayload,
-                error: updateError
-            }, null, 2) + '\n');
-
             return res.status(500).json({
                 error: 'Failed to update deck info',
-                details: JSON.stringify(updateError)
             });
         }
 
         // If lists were provided, rebuild cards
         if (allCards.length > 0) {
             // 1. Fetch current cards to cache their metadata (images, types, etc.)
-            const { data: currentCards } = await supabase
+            const { data: currentCards } = await auth.supabaseClient
                 .from('deck_cards')
                 .select('card_name, card_type, image_url, attribute, level, atk, defense')
                 .eq('deck_id', id);
@@ -153,7 +151,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             // 2. Delete old cards
-            await supabase.from('deck_cards').delete().eq('deck_id', id);
+            await auth.supabaseClient.from('deck_cards').delete().eq('deck_id', id);
 
             const cardsToInsert = [];
             for (const cardData of allCards) {
@@ -208,12 +206,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             }
 
             if (cardsToInsert.length > 0) {
-                await supabase.from('deck_cards').insert(cardsToInsert);
+                await auth.supabaseClient.from('deck_cards').insert(cardsToInsert);
             }
         }
 
         // Fetch updated deck
-        const { data: updatedDeck, error: finalFetchError } = await supabase
+        const { data: updatedDeck, error: finalFetchError } = await auth.supabaseClient
             .from('decks')
             .select('*, cards:deck_cards(*)')
             .eq('id', id)
@@ -224,13 +222,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             return res.status(500).json({ error: 'Failed to fetch updated deck' });
         }
 
-        return res.status(200).json(mapDeck(updatedDeck));
+        return res.status(200).json(mapDeck(updatedDeck, auth.user.id, isAdminRole(auth.user)));
     }
 
-    // DELETE
+    // DELETE — remove deck (authenticated owner only)
     if (req.method === 'DELETE') {
-        const { error } = await supabase.from('decks').delete().eq('id', id);
+        const auth = await requireAuth(req, res);
+        if (!auth) return;
+
+        const existingDeck = await assertDeckOwner(auth.supabaseClient, id, auth.user, res);
+        if (!existingDeck) return;
+
+        const { error } = await auth.supabaseClient.from('decks').delete().eq('id', id);
         if (error) {
+            console.error('Delete deck error:', error);
             return res.status(500).json({ error: 'Failed to delete deck' });
         }
         return res.status(204).end();

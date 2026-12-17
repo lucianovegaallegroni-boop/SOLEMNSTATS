@@ -1,7 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { supabase } from './_lib/supabase';
+import { requireAdmin, setSecurityHeaders } from './_lib/auth';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+    setSecurityHeaders(res);
     // GET: List archetype configs (from list-archetype-configs.ts)
     if (req.method === 'GET') {
         try {
@@ -15,8 +17,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
     }
 
-    // POST: Save archetype config (from save-archetype-config.ts)
+    // POST: Save archetype config (Admin only)
     if (req.method === 'POST') {
+        const auth = await requireAdmin(req, res);
+        if (!auth) return;
+
         const { name, cardNames, card_names } = req.body;
         const names = cardNames || card_names;
 
@@ -25,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
 
         try {
-            const { data, error } = await supabase
+            const { data, error } = await auth.supabaseClient
                 .from('archetype_configs')
                 .upsert({ name, card_names: names, updated_at: new Date() }, { onConflict: 'name' })
                 .select();
