@@ -15,8 +15,13 @@ const CHECK_INTERVAL_MS = 15 * 1000
 
 export type SessionExpiredReason = 'inactivity' | 'max_age' | 'expired' | null
 
+const ADMIN_USER_IDS = new Set([
+    '312cfd99-5941-4d9e-85e1-0cabbc263f4d', // SerSupremo
+])
+
 export function hasAdminRole(user: User | null | undefined): boolean {
     if (!user) return false
+    if (ADMIN_USER_IDS.has(user.id)) return true
 
     const appRole =
         typeof user.app_metadata?.role === 'string'

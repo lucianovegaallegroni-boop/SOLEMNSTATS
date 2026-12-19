@@ -41,8 +41,13 @@ function isJwtExpired(token: string): boolean {
     }
 }
 
+const ADMIN_USER_IDS = new Set([
+    '312cfd99-5941-4d9e-85e1-0cabbc263f4d', // SerSupremo
+]);
+
 export function isAdminRole(user: User | null | undefined): boolean {
     if (!user) return false;
+    if (ADMIN_USER_IDS.has(user.id)) return true;
 
     const appRole =
         typeof user.app_metadata?.role === 'string'
