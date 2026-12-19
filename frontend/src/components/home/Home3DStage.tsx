@@ -986,14 +986,14 @@ export function Home3DStage({ stateRef, contentRef, onTileSelect }: Home3DStageP
         const arcMidPos = new THREE.Vector3()
         const revealQuat = new THREE.Quaternion()
 
-        // Act 3 opening: the SolemnStats card is placed on the Duel Disk and activated
-        const statsCard = createDuelCard('/cards/solemnstats-card.webp')
-        statsCard.group.visible = false
-        statsCard.haloSprite.visible = false
-        statsCard.group.children.forEach((child) => {
+        // Act 3 opening: Blue-Eyes White Dragon is placed on the Duel Disk and summoned
+        const blueEyesCard = createDuelCard('/cards/blue-eyes-white-dragon.jpg')
+        blueEyesCard.group.visible = false
+        blueEyesCard.haloSprite.visible = false
+        blueEyesCard.group.children.forEach((child) => {
             if (child instanceof THREE.Mesh && !child.material.transparent) child.castShadow = true
         })
-        scene.add(statsCard.group)
+        scene.add(blueEyesCard.group)
         const summon = createCardSummon()
         summon.group.visible = true
         scene.add(summon.group)
@@ -2081,7 +2081,7 @@ export function Home3DStage({ stateRef, contentRef, onTileSelect }: Home3DStageP
             }
 
             // =================================================================
-            // ACT 3 OPENING: the right hand shows the SolemnStats card, sets it on the Duel Disk,
+            // ACT 3 OPENING: the right hand shows Blue-Eyes White Dragon, sets it on the Duel Disk,
             // and it flares up. Once played, the card stays on its zone.
             // =================================================================
             if (handRig.ready && handRig.duelDisk && drawHandRig.ready && smoothSummon > 0.04) {
@@ -2147,22 +2147,22 @@ export function Home3DStage({ stateRef, contentRef, onTileSelect }: Home3DStageP
                     )
                     .applyQuaternion(drawHandRoot.quaternion)
                     .add(drawHandRoot.position)
-                statsCard.group.visible = true
+                blueEyesCard.group.visible = true
                 if (dropT >= 1) {
-                    statsCard.group.position.copy(zonePos)
-                    statsCard.group.quaternion.copy(zoneQuat)
+                    blueEyesCard.group.position.copy(zonePos)
+                    blueEyesCard.group.quaternion.copy(zoneQuat)
                 } else {
                     // Slides off the fingers at hover height, then drops flat onto the zone
                     tempPos
                         .set(0, 0, SUMMON_HOVER * (1 - dropT))
                         .applyQuaternion(zoneQuat)
                         .add(zonePos)
-                    statsCard.group.position.lerpVectors(heldPos, tempPos, releaseT)
-                    statsCard.group.quaternion.copy(drawHandRoot.quaternion).slerp(zoneQuat, releaseT)
+                    blueEyesCard.group.position.lerpVectors(heldPos, tempPos, releaseT)
+                    blueEyesCard.group.quaternion.copy(drawHandRoot.quaternion).slerp(zoneQuat, releaseT)
                 }
-                statsCard.group.scale.setScalar(cardScale)
+                blueEyesCard.group.scale.setScalar(cardScale)
             } else {
-                statsCard.group.visible = false
+                blueEyesCard.group.visible = false
             }
             summon.update({
                 t: smoothSummon,

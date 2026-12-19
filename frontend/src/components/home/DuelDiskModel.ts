@@ -552,7 +552,10 @@ export function createJacketSleeve(cuffY: number): THREE.Group {
  * Creates a crisp 3D double-sided card from its full front scan
  * (exact 59:86 Yu-Gi-Oh! TCG ratio) with metallic gold edges & radiant reveal aura.
  */
-export function createDuelCard(frontUrl: string): DrawnCardRig {
+export function createDuelCard(
+    frontUrl: string,
+    haloColors: [string, string] = ['#ffe699', '#d946ef']
+): DrawnCardRig {
     const group = new THREE.Group()
     const loader = new THREE.TextureLoader()
 
@@ -577,7 +580,7 @@ export function createDuelCard(frontUrl: string): DrawnCardRig {
         emissiveIntensity: 0.55,
     })
 
-    // Crisp, saturated, unwashed Counter-Trap card face (never blown out by keyLight!)
+    // Crisp, saturated, unwashed card face (never blown out by keyLight!)
     const frontMat = new THREE.MeshBasicMaterial({
         map: frontTex,
         color: new THREE.Color('#eae4e9'),
@@ -614,8 +617,8 @@ export function createDuelCard(frontUrl: string): DrawnCardRig {
     foilSheen.position.z = cardD * 0.5 + 0.0015
     group.add(foilSheen)
 
-    // Radiant Counter-Trap magenta + gold reveal halo behind the drawn card
-    const haloTex = createGlowSpriteTexture('#ffe699', '#d946ef')
+    // Radiant reveal halo behind the drawn card
+    const haloTex = createGlowSpriteTexture(haloColors[0], haloColors[1])
     const haloMat = new THREE.SpriteMaterial({
         map: haloTex,
         transparent: true,
