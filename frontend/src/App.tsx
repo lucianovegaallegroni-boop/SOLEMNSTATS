@@ -62,7 +62,7 @@ function AppShell() {
   }, [loading, user, isAdmin, location.pathname, navigate])
 
   return (
-    <div className="bg-background-dark text-slate-100 font-sans min-h-screen flex flex-col relative overflow-x-hidden max-w-[100vw]">
+    <div className="bg-background-dark text-slate-100 font-sans min-h-screen flex flex-col relative overflow-x-clip max-w-[100vw]">
       <Navbar
         railExpanded={railExpanded}
         onToggleRail={() => setRailExpanded((prev) => !prev)}
